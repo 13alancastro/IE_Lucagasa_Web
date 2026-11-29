@@ -165,6 +165,28 @@ function jsonResponse(response, statusCode, body) {
     response.end(JSON.stringify(body));
 }
 
+function proxyToApi(request, response, target, requestUrl) {
+    return new Promise(resolve => {
+        const url = new URL(target);
+        const proxyRequest = http.request({
+            hostname: url.hostname,
+            port: url.port || 80,
+            method: request.method,
+            path: requestUrl.pathname + requestUrl.search,
+            headers: { ...request.headers, host: url.host }
+        }, proxied => {
+            response.writeHead(proxied.statusCode || 502, proxied.headers);
+            proxied.pipe(response);
+            proxied.on('end', resolve);
+        });
+        proxyRequest.on('error', () => {
+            jsonResponse(response, 502, { error: 'No se pudo conectar con la API del sitio.' });
+            resolve();
+        });
+        request.pipe(proxyRequest);
+    });
+}
+
 function httpError(statusCode, message) {
     const error = new Error(message);
     error.statusCode = statusCode;
@@ -485,6 +507,11 @@ function createServer(options = {}) {
             pathname = decodeURIComponent(requestUrl.pathname);
         } catch {
             jsonResponse(response, 400, { error: 'La dirección solicitada no es válida.' });
+            return;
+        }
+
+        if (!serveApi && serveStaticFrontend && pathname.startsWith('/api/') && options.apiProxyTarget) {
+            await proxyToApi(request, response, options.apiProxyTarget, requestUrl);
             return;
         }
 
@@ -819,7 +846,8 @@ if (require.main === module) {
             config: { ...config, port: frontendPort },
             database,
             serveStatic: true,
-            api: false
+            api: false,
+            apiProxyTarget: `http://127.0.0.1:${config.port}`
         });
         frontendServer.listen(frontendPort, config.host, () => {
             console.log(`Sitio web disponible en http://localhost:${frontendPort}`);

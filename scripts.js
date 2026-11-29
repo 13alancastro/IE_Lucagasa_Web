@@ -361,7 +361,8 @@ function mostrarToast(mensaje) {
 // ======================================================
 const GALLERY_DB_NAME = 'luca-gallery-v1';
 const GALLERY_MAX_BYTES = 25 * 1024 * 1024;
-const API_BASE = 'http://127.0.0.1:3000';
+// La API se sirve a través del mismo origen: el frontend reenvía /api/* al backend.
+const API_BASE = '';
 let galleryAdminSession = false;
 
 function galleryAuthHeaders() {

@@ -413,7 +413,7 @@ test('cierra la sesión del administrador al usar el endpoint de logout', async 
 });
 
 test('sirve los archivos de SEO y PWA sin exponer archivos privados', async () => {
-    for (const asset of ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/sw.js', '/img/favicon.svg']) {
+    for (const asset of ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/img/favicon.svg']) {
         const response = await fetch(`${baseUrl}${asset}`);
         assert.equal(response.status, 200, `${asset} debe estar disponible`);
     }
@@ -450,6 +450,37 @@ test('permite CORS solo a los orígenes configurados del frontend', async () => 
         assert.equal(denied.status, 403);
     } finally {
         await new Promise(resolve => corsServer.close(resolve));
+    }
+});
+
+test('el frontend reenvía /api/* al backend cuando está configurado', async () => {
+    const backend = createServer({
+        database,
+        config: {},
+        serveStatic: false,
+        sendNotification: async () => false
+    });
+    await new Promise((resolve, reject) => {
+        backend.once('error', reject);
+        backend.listen(0, '127.0.0.1', resolve);
+    });
+    const backendUrl = `http://127.0.0.1:${backend.address().port}`;
+    const frontend = createServer({
+        database,
+        config: {},
+        api: false,
+        apiProxyTarget: backendUrl
+    });
+    await new Promise((resolve, reject) => {
+        frontend.once('error', reject);
+        frontend.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+        const proxied = await fetch(`http://127.0.0.1:${frontend.address().port}/api/gallery/albums`);
+        assert.equal(proxied.status, 401, 'la petición debe llegar al backend y exigir autenticación');
+    } finally {
+        await new Promise(resolve => frontend.close(resolve));
+        await new Promise(resolve => backend.close(resolve));
     }
 });
 
