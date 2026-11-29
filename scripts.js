@@ -199,7 +199,7 @@ function openModal() {
       <p class="form-step-hint">Paso 3 de 3 · Autorización y envío · Tiempo estimado de respuesta: 3 días hábiles</p>
       <div class="payment-reminder">Realiza el pago en ${BANK_DETAILS} y presenta el comprobante en secretaría cuando retires tu documento.</div>
       <div class="request-privacy-note">
-      Los datos se usarán para gestionar esta solicitud y responder al correo indicado. La solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>.
+      Al enviar, la información de este formulario se remite al correo institucional <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>. Los datos se usarán para gestionar la solicitud y responder al correo indicado; la solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a esa misma dirección.
       </div>
       <div class="request-consent-row">
         <input id="request-consent" name="consent" type="checkbox" required />
