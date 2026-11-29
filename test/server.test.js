@@ -510,6 +510,149 @@ test('rechaza documentos no permitidos (incluidos Paz y Salvo y Constancia de Ma
     }
 });
 
+test('rechaza texto con etiquetas HTML o código JavaScript en los formularios', async () => {
+    const malicious = [
+        { name: '<script>alert(1)</script>' },
+        { name: 'Ana<img src=x onerror=alert(1)>' },
+        { document: 'javascript:alert(1)' },
+        { name: 'javascript:alert(1)' }
+    ];
+    for (const change of malicious) {
+        const response = await fetch(`${baseUrl}/api/document-requests`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...validRequest, ...change })
+        });
+        assert.equal(response.status, 400, `${JSON.stringify(change)} debe ser rechazado`);
+    }
+});
+
+test('un administrador puede renombrar álbumes, agregar y eliminar archivos', async () => {
+    const adminServer = createServer({
+        database,
+        config: {},
+        adminPassword: 'test-admin-pass',
+        sendNotification: async () => false,
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        adminServer.once('error', reject);
+        adminServer.listen(0, '127.0.0.1', resolve);
+    });
+    const adminBase = `http://127.0.0.1:${adminServer.address().port}`;
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+    let albumId = null;
+    try {
+        const login = await fetch(`${adminBase}/api/gallery/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        const token = (await login.json()).token;
+        const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+        const created = await fetch(`${adminBase}/api/gallery/albums`, {
+            method: 'POST',
+            headers: auth,
+            body: JSON.stringify({
+                album: { title: 'Álbum original', teacher: 'María Pérez', category: 'fotos' },
+                files: [{ name: 'foto1.png', type: 'image/png', base64: png }]
+            })
+        });
+        assert.equal(created.status, 201);
+        albumId = (await created.json()).album.id;
+
+        const renamed = await fetch(`${adminBase}/api/gallery/albums/${albumId}`, {
+            method: 'PATCH',
+            headers: auth,
+            body: JSON.stringify({ title: 'Álbum renombrado' })
+        });
+        assert.equal(renamed.status, 200);
+        assert.equal((await renamed.json()).album.title, 'Álbum renombrado');
+
+        const rejectedTitle = await fetch(`${adminBase}/api/gallery/albums/${albumId}`, {
+            method: 'PATCH',
+            headers: auth,
+            body: JSON.stringify({ title: '<script>alert(1)</script>' })
+        });
+        assert.equal(rejectedTitle.status, 400);
+
+        const added = await fetch(`${adminBase}/api/gallery/albums/${albumId}/files`, {
+            method: 'POST',
+            headers: auth,
+            body: JSON.stringify({ files: [{ name: 'foto2.png', type: 'image/png', base64: png }] })
+        });
+        assert.equal(added.status, 200);
+        assert.equal((await added.json()).files.length, 2);
+
+        const removed = await fetch(`${adminBase}/api/gallery/albums/${albumId}/files/foto2.png`, {
+            method: 'DELETE',
+            headers: auth
+        });
+        assert.equal(removed.status, 200);
+        assert.equal((await removed.json()).files.length, 1);
+    } finally {
+        if (albumId) {
+            fs.rmSync(path.join(__dirname, '..', 'uploads', albumId), { recursive: true, force: true });
+        }
+        await new Promise(resolve => adminServer.close(resolve));
+    }
+});
+
+test('un administrador puede editar y eliminar noticias', async () => {
+    const adminServer = createServer({
+        database,
+        config: {},
+        adminPassword: 'test-admin-pass',
+        sendNotification: async () => false,
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        adminServer.once('error', reject);
+        adminServer.listen(0, '127.0.0.1', resolve);
+    });
+    const adminBase = `http://127.0.0.1:${adminServer.address().port}`;
+    try {
+        const login = await fetch(`${adminBase}/api/gallery/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        const token = (await login.json()).token;
+        const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+        const created = await fetch(`${adminBase}/api/news`, {
+            method: 'POST',
+            headers: auth,
+            body: JSON.stringify({ title: 'Noticia de prueba', date: '2026-11-29', category: 'Cultural', summary: 'Resumen original' })
+        });
+        assert.equal(created.status, 201);
+        const newsId = (await created.json()).news.id;
+
+        const unsafe = await fetch(`${adminBase}/api/news/${newsId}`, {
+            method: 'PATCH',
+            headers: auth,
+            body: JSON.stringify({ title: '<img src=x onerror=alert(1)>', date: '2026-11-29', category: 'Cultural', summary: 'Resumen' })
+        });
+        assert.equal(unsafe.status, 400);
+
+        const updated = await fetch(`${adminBase}/api/news/${newsId}`, {
+            method: 'PATCH',
+            headers: auth,
+            body: JSON.stringify({ title: 'Noticia editada', date: '2026-11-29', category: 'Cultural', summary: 'Resumen editado' })
+        });
+        assert.equal(updated.status, 200);
+        assert.equal((await updated.json()).news.title, 'Noticia editada');
+
+        const removed = await fetch(`${adminBase}/api/news/${newsId}`, { method: 'DELETE', headers: auth });
+        assert.equal(removed.status, 200);
+        const list = await (await fetch(`${adminBase}/api/news`, { headers: auth })).json();
+        assert.ok(!list.news.some(item => item.id === newsId));
+    } finally {
+        await new Promise(resolve => adminServer.close(resolve));
+    }
+});
+
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
     const name = backupDatabase(database, databasePath);
     const backupPath = path.join(path.dirname(databasePath), 'backups', name);

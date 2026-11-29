@@ -91,6 +91,21 @@ Tras iniciar sesión, el servidor emite una cookie `HttpOnly` (`admin_token`, vi
 
 > La misma sesión de administrador sirve para publicar noticias en la pestaña **📰 Noticias y Eventos**.
 
+### Gestionar álbumes y noticias (panel admin)
+
+Con la sesión iniciada, cada álbum de la galería muestra los botones:
+
+- **✏️ Cambiar nombre** → modifica el título del álbum.
+- **＋ Agregar fotos** → selecciona más archivos y los agrega al álbum (respeta el límite de 10 archivos y el tipo de la categoría).
+- **✕ Eliminar archivo** → borra una foto/video/documento individual del álbum.
+
+En **📰 Noticias y Eventos**, cada noticia publicada muestra:
+
+- **✏️ Editar** → modifica título, fecha, categoría y resumen.
+- **🗑 Eliminar** → quita la noticia del sitio.
+
+Todas estas operaciones requieren la cookie de administrador y están protegidas en el servidor.
+
 ## 📡 Endpoints de la API
 
 | Método | Ruta | Descripción | Auth |
@@ -134,6 +149,7 @@ Estas tarifas y los datos bancarios se muestran dentro del formulario de solicit
 - Respaldo automático de SQLite (`data/backups/`, conserva las últimas 7 copias).
 - Apagado limpio (`SIGTERM`/`SIGINT`) para cerrar la base de datos sin corrupción.
 - CORS opcional mediante `CORS_ORIGIN` para despliegues en dominios separados.
+- **Protección contra inyección de código**: se rechazan etiquetas HTML (`<script>`, `<img onerror=...>`), esquemas `javascript:`/`data:text/html` y manejadores `on...=` en todos los campos de texto (solicitudes, álbumes, archivos y noticias). El frontend muestra el contenido con `textContent`, nunca con `innerHTML` de datos del usuario.
 
 ## ✨ Mejoras de experiencia incluidas
 

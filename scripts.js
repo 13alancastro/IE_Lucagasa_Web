@@ -742,6 +742,35 @@ async function galleryRenderServerAlbum(album) {
     header.append(titleGroup, category);
     card.appendChild(header);
 
+    if (galleryAdminSession) {
+        const controls = document.createElement('div');
+        controls.className = 'gallery-album-controls';
+
+        const renameButton = document.createElement('button');
+        renameButton.type = 'button';
+        renameButton.className = 'btn btn-navy gallery-album-action';
+        renameButton.textContent = '✏️ Cambiar nombre';
+        renameButton.addEventListener('click', () => galleryRenameAlbum(album, title));
+
+        const addButton = document.createElement('button');
+        addButton.type = 'button';
+        addButton.className = 'btn btn-green gallery-album-action';
+        addButton.textContent = '＋ Agregar fotos';
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.multiple = true;
+        fileInput.hidden = true;
+        fileInput.accept = (GALLERY_CATEGORIES[album.category] || GALLERY_CATEGORIES.fotos).accept;
+        fileInput.addEventListener('change', () => {
+            galleryAddFiles(album, fileInput.files);
+            fileInput.value = '';
+        });
+        addButton.addEventListener('click', () => fileInput.click());
+
+        controls.append(renameButton, addButton, fileInput);
+        card.appendChild(controls);
+    }
+
     const mediaGrid = document.createElement('div');
     mediaGrid.className = 'gallery-media-grid';
     const items = [];
@@ -792,7 +821,73 @@ async function galleryCreateServerMedia(albumId, file) {
     const fileInfo = document.createElement('small');
     fileInfo.textContent = galleryFormatSize(result.size);
     media.appendChild(fileInfo);
+    if (galleryAdminSession) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'gallery-file-delete';
+        remove.dataset.albumId = albumId;
+        remove.dataset.fileName = file.name;
+        remove.textContent = '✕ Eliminar archivo';
+        media.appendChild(remove);
+    }
     return media;
+}
+
+async function galleryRenameAlbum(album, titleElement) {
+    const nuevo = window.prompt('Nuevo nombre del álbum:', album.title);
+    if (nuevo === null) return;
+    const title = nuevo.trim();
+    if (!title) {
+        mostrarToast('El nombre del álbum no puede estar vacío.');
+        return;
+    }
+    try {
+        const response = await fetch(`${API_BASE}/api/gallery/albums/${encodeURIComponent(album.id)}`, {
+            method: 'PATCH',
+            headers: galleryAuthHeaders(),
+            credentials: 'include',
+            body: JSON.stringify({ title })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudo cambiar el nombre.');
+        album.title = title;
+        titleElement.textContent = title;
+        mostrarToast('Nombre del álbum actualizado.');
+    } catch (error) {
+        mostrarToast(error.message || 'No se pudo cambiar el nombre.');
+    }
+}
+
+async function galleryAddFiles(album, fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if ((album.files || []).length + files.length > 10) {
+        mostrarToast('El álbum no puede superar los 10 archivos.');
+        return;
+    }
+    if (files.some(file => !galleryFileIsAllowed(album.category, file))) {
+        mostrarToast('Hay archivos que no corresponden a la categoría del álbum.');
+        return;
+    }
+    try {
+        const payloads = [];
+        for (const file of files) {
+            payloads.push({ name: file.name, type: file.type || 'image/jpeg', base64: await galleryFileToBase64(file) });
+        }
+        const response = await fetch(`${API_BASE}/api/gallery/albums/${encodeURIComponent(album.id)}/files`, {
+            method: 'POST',
+            headers: galleryAuthHeaders(),
+            credentials: 'include',
+            body: JSON.stringify({ files: payloads })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudieron agregar los archivos.');
+        album.files = result.files;
+        mostrarToast('Archivos agregados al álbum.');
+        await refreshGallery();
+    } catch (error) {
+        mostrarToast(error.message || 'No se pudieron agregar los archivos.');
+    }
 }
 
 function createNewsElement(item) {
@@ -821,9 +916,71 @@ function createNewsElement(item) {
     nc.appendChild(title);
     nc.appendChild(summary);
     nc.appendChild(tag);
+
+    if (galleryAdminSession) {
+        const actions = document.createElement('div');
+        actions.className = 'news-actions';
+        const editButton = document.createElement('button');
+        editButton.type = 'button';
+        editButton.className = 'btn btn-navy news-action';
+        editButton.textContent = '✏️ Editar';
+        editButton.addEventListener('click', () => editNews(item));
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'btn btn-navy news-action';
+        deleteButton.textContent = '🗑 Eliminar';
+        deleteButton.addEventListener('click', async () => {
+            if (!window.confirm('¿Eliminar esta noticia?')) return;
+            try {
+                const response = await fetch(`${API_BASE}/api/news/${encodeURIComponent(item.id)}`, {
+                    method: 'DELETE',
+                    headers: galleryAuthHeaders(),
+                    credentials: 'include'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'No se pudo eliminar la noticia.');
+                mostrarToast('Noticia eliminada.');
+                await refreshNews();
+            } catch (error) {
+                mostrarToast(error.message || 'No se pudo eliminar la noticia.');
+            }
+        });
+        actions.append(editButton, deleteButton);
+        nc.appendChild(actions);
+    }
+
     newsItem.appendChild(nd);
     newsItem.appendChild(nc);
     return newsItem;
+}
+
+async function editNews(item) {
+    const title = window.prompt('Título de la noticia:', item.title);
+    if (title === null) return;
+    const date = window.prompt('Fecha (AAAA-MM-DD):', item.date);
+    if (date === null) return;
+    const category = window.prompt('Categoría:', item.category || 'Noticia');
+    if (category === null) return;
+    const summary = window.prompt('Resumen:', item.summary);
+    if (summary === null) return;
+    if (!title.trim() || !date.trim() || !summary.trim()) {
+        mostrarToast('Completa todos los campos de la noticia.');
+        return;
+    }
+    try {
+        const response = await fetch(`${API_BASE}/api/news/${encodeURIComponent(item.id)}`, {
+            method: 'PATCH',
+            headers: galleryAuthHeaders(),
+            credentials: 'include',
+            body: JSON.stringify({ title: title.trim(), date: date.trim(), category: category.trim(), summary: summary.trim() })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudo actualizar la noticia.');
+        mostrarToast('Noticia actualizada.');
+        await refreshNews();
+    } catch (error) {
+        mostrarToast(error.message || 'No se pudo actualizar la noticia.');
+    }
 }
 
 async function refreshNews() {
@@ -989,6 +1146,24 @@ function initializeGallery() {
     });
     form.addEventListener('submit', galleryHandleUpload);
     albumsList.addEventListener('click', async event => {
+        const fileButton = event.target.closest('.gallery-file-delete');
+        if (fileButton) {
+            if (!window.confirm('¿Eliminar este archivo del álbum?')) return;
+            try {
+                const response = await fetch(`${API_BASE}/api/gallery/albums/${encodeURIComponent(fileButton.dataset.albumId)}/files/${encodeURIComponent(fileButton.dataset.fileName)}`, {
+                    method: 'DELETE',
+                    headers: galleryAuthHeaders(),
+                    credentials: 'include'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'No se pudo eliminar el archivo.');
+                mostrarToast('Archivo eliminado del álbum.');
+                await refreshGallery();
+            } catch (error) {
+                mostrarToast(error.message || 'No se pudo eliminar el archivo.');
+            }
+            return;
+        }
         const button = event.target.closest('.gallery-delete');
         if (!button) return;
         if (!window.confirm('¿Eliminar este álbum y sus archivos de este navegador?')) return;

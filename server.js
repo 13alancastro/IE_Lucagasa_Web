@@ -230,6 +230,15 @@ function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
     });
 }
 
+// Rechaza etiquetas HTML, esquemas de script y manejadores de eventos en texto del usuario.
+const UNSAFE_TEXT_PATTERN = /<[^>]*>|javascript\s*:|data\s*:\s*text\/html|vbscript\s*:|\bon[a-z]+\s*=/i;
+
+function assertSafeText(value, fieldName) {
+    if (typeof value === 'string' && UNSAFE_TEXT_PATTERN.test(value)) {
+        throw httpError(400, `El campo ${fieldName} contiene texto no permitido.`);
+    }
+}
+
 function normalizeAndValidate(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         throw httpError(400, 'Completa todos los campos requeridos.');
@@ -242,6 +251,13 @@ function normalizeAndValidate(body) {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const hasInvalidControls = [name, documentType, documentNumber, document, email]
         .some(value => /[\u0000-\u001f\u007f]/.test(value));
+
+    for (const [value, field] of [
+        [name, 'nombre'], [documentType, 'tipo de documento'], [documentNumber, 'número de documento'],
+        [document, 'documento solicitado'], [email, 'correo electrónico']
+    ]) {
+        assertSafeText(value, field);
+    }
 
     if (!name || name.length > 120 || hasInvalidControls) {
         throw httpError(400, 'Revisa el nombre del solicitante.');
@@ -263,6 +279,76 @@ function normalizeAndValidate(body) {
     }
 
     return { name, documentType, documentNumber, document, email };
+}
+
+function prepareAlbumFiles(files, category) {
+    if (!Array.isArray(files) || files.length < 1 || files.length > GALLERY_MAX_FILES_PER_ALBUM) {
+        throw httpError(400, `Se requieren entre 1 y ${GALLERY_MAX_FILES_PER_ALBUM} archivos.`);
+    }
+    const allowedType = GALLERY_FILE_TYPES[category];
+    if (!allowedType) throw httpError(400, 'La categoría del álbum no es válida.');
+
+    const pending = [];
+    let totalBytes = 0;
+    for (const file of files) {
+        if (!file || typeof file !== 'object') throw httpError(400, 'Cada archivo es inválido.');
+        const name = typeof file.name === 'string' ? file.name.trim().slice(0, 120) : '';
+        const type = typeof file.type === 'string' ? file.type : '';
+        const base64 = typeof file.base64 === 'string' ? file.base64 : '';
+        if (!name || !type || !base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 !== 0) {
+            throw httpError(400, 'El archivo está incompleto.');
+        }
+        assertSafeText(name, 'nombre del archivo');
+        assertSafeText(type, 'tipo de archivo');
+        const buffer = Buffer.from(base64, 'base64');
+        if (buffer.length === 0 || buffer.length > GALLERY_MAX_FILE_BYTES) {
+            throw httpError(400, 'El archivo no es válido o supera el tamaño permitido.');
+        }
+        const extension = name.toLowerCase().split('.').pop() || '';
+        const typeAllowed = allowedType.mimePrefix ? type.startsWith(allowedType.mimePrefix) : true;
+        if (!typeAllowed && !allowedType.extensions.includes(extension)) {
+            throw httpError(400, 'El tipo de archivo no está permitido para la categoría.');
+        }
+        totalBytes += buffer.length;
+        if (totalBytes > GALLERY_MAX_FILE_BYTES) {
+            throw httpError(400, 'El tamaño total supera el límite permitido.');
+        }
+        pending.push({ name, type, size: buffer.length, base64 });
+    }
+    return pending;
+}
+
+function saveAlbumFiles(albumId, pendingFiles) {
+    const saveDirectory = path.join(PROJECT_ROOT, 'uploads', albumId);
+    fs.mkdirSync(saveDirectory, { recursive: true });
+    return pendingFiles.map((file, index) => {
+        const safeName = (file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)) || `archivo-${index + 1}`;
+        const filePath = path.join(saveDirectory, `${crypto.randomUUID()}-${safeName}`);
+        fs.writeFileSync(filePath, Buffer.from(file.base64, 'base64'));
+        return { name: file.name, type: file.type, size: file.size, path: path.relative(PROJECT_ROOT, filePath) };
+    });
+}
+
+function albumFileFullPath(entry) {
+    const uploadsRoot = path.resolve(PROJECT_ROOT, 'uploads');
+    const filePath = path.resolve(PROJECT_ROOT, entry.path);
+    if (!filePath.startsWith(uploadsRoot + path.sep)) return null;
+    return filePath;
+}
+
+function validateNewsBody(body) {
+    const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 140) : '';
+    const date = typeof body?.date === 'string' ? body.date.trim() : '';
+    const category = typeof body?.category === 'string' ? body.category.trim().slice(0, 60) : '';
+    const summary = typeof body?.summary === 'string' ? body.summary.trim().slice(0, 600) : '';
+    assertSafeText(title, 'título de la noticia');
+    assertSafeText(category, 'categoría de la noticia');
+    assertSafeText(summary, 'resumen de la noticia');
+    if (!title || !date || !summary) throw httpError(400, 'Los datos de la noticia están incompletos.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+        throw httpError(400, 'La fecha de la noticia no es válida.');
+    }
+    return { title, date, category, summary };
 }
 
 function backupDatabase(database, databasePath) {
@@ -640,50 +726,14 @@ function createServer(options = {}) {
                     const title = typeof album.title === 'string' ? album.title.trim().slice(0, 100) : '';
                     const teacher = typeof album.teacher === 'string' ? album.teacher.trim().slice(0, 80) : '';
                     const category = typeof album.category === 'string' ? album.category : '';
-                    if (!title || !teacher || !Object.prototype.hasOwnProperty.call(GALLERY_FILE_TYPES, category)) {
+                    assertSafeText(title, 'nombre del álbum');
+    assertSafeText(teacher, 'nombre del docente');
+    if (!title || !teacher || !Object.prototype.hasOwnProperty.call(GALLERY_FILE_TYPES, category)) {
                         throw httpError(400, 'Los datos del álbum están incompletos.');
                     }
-                    const files = Array.isArray(body.files) ? body.files : [];
-                    if (files.length < 1 || files.length > GALLERY_MAX_FILES_PER_ALBUM) {
-                        throw httpError(400, `El álbum debe contener entre 1 y ${GALLERY_MAX_FILES_PER_ALBUM} archivos.`);
-                    }
-                    const pendingFiles = [];
-                    let totalBytes = 0;
-                    for (const file of files) {
-                        if (!file || typeof file !== 'object') throw httpError(400, 'Cada archivo del álbum es inválido.');
-                        const name = typeof file.name === 'string' ? file.name.trim().slice(0, 120) : '';
-                        const type = typeof file.type === 'string' ? file.type : '';
-                        const base64 = typeof file.base64 === 'string' ? file.base64 : '';
-                        if (!name || !type || !base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length % 4 !== 0) {
-                            throw httpError(400, 'El archivo está incompleto.');
-                        }
-                        const buffer = Buffer.from(base64, 'base64');
-                        if (buffer.length === 0 || buffer.length > GALLERY_MAX_FILE_BYTES) {
-                            throw httpError(400, 'El archivo no es válido o supera el tamaño permitido.');
-                        }
-                        const extension = name.toLowerCase().split('.').pop() || '';
-                        const allowedType = GALLERY_FILE_TYPES[category];
-                        const typeAllowed = Boolean(allowedType.mimePrefix) ? type.startsWith(allowedType.mimePrefix) : true;
-                        if (!typeAllowed && !allowedType.extensions.includes(extension)) {
-                            throw httpError(400, 'El tipo de archivo no está permitido para la categoría seleccionada.');
-                        }
-                        totalBytes += buffer.length;
-                        if (totalBytes > GALLERY_MAX_FILE_BYTES) {
-                            throw httpError(400, 'El tamaño total del álbum supera el límite permitido.');
-                        }
-                        pendingFiles.push({ name, type, size: buffer.length, base64 });
-                    }
-
+                    const pendingFiles = prepareAlbumFiles(body.files, category);
                     const albumId = crypto.randomUUID();
-                    const saveDirectory = path.join(PROJECT_ROOT, 'uploads', albumId);
-                    fs.mkdirSync(saveDirectory, { recursive: true });
-                    const storedFiles = [];
-                    pendingFiles.forEach((file, index) => {
-                        const safeName = (file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120)) || `archivo-${index + 1}`;
-                        const filePath = path.join(saveDirectory, `${index + 1}-${safeName}`);
-                        fs.writeFileSync(filePath, Buffer.from(file.base64, 'base64'));
-                        storedFiles.push({ name: file.name, type: file.type, size: file.size, path: path.relative(PROJECT_ROOT, filePath) });
-                    });
+                    const storedFiles = saveAlbumFiles(albumId, pendingFiles);
                     database.prepare(`
                         INSERT INTO gallery_albums (id, title, teacher, category, files, created_at)
                         VALUES (?, ?, ?, ?, ?, ?)
@@ -704,10 +754,77 @@ function createServer(options = {}) {
             return;
         }
 
+        const galleryAlbumMatch = serveApi && pathname.match(/^\/api\/gallery\/albums\/([^/]+)$/);
+        if (galleryAlbumMatch) {
+            if (request.method !== 'PATCH') {
+                response.setHeader('Allow', 'PATCH');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!consumeAdminToken(request)) {
+                jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                return;
+            }
+            try {
+                const albumId = galleryAlbumMatch[1];
+                const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId);
+                if (!album) {
+                    jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
+                    return;
+                }
+                const body = await readJsonBody(request);
+                const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 100) : '';
+                assertSafeText(title, 'nombre del álbum');
+                if (!title) throw httpError(400, 'El nombre del álbum no puede estar vacío.');
+                database.prepare('UPDATE gallery_albums SET title = ? WHERE id = ?').run(title, albumId);
+                jsonResponse(response, 200, {
+                    album: { ...album, title, files: JSON.parse(album.files || '[]') }
+                });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo actualizar el álbum.' });
+            }
+            return;
+        }
+
+        const galleryFilesMatch = serveApi && pathname.match(/^\/api\/gallery\/albums\/([^/]+)\/files$/);
+        if (galleryFilesMatch) {
+            if (request.method !== 'POST') {
+                response.setHeader('Allow', 'POST');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!consumeAdminToken(request)) {
+                jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                return;
+            }
+            try {
+                const albumId = galleryFilesMatch[1];
+                const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId);
+                if (!album) {
+                    jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
+                    return;
+                }
+                const body = await readJsonBody(request, MAX_UPLOAD_BODY_BYTES);
+                const incoming = Array.isArray(body?.files) ? body.files : [];
+                const existing = JSON.parse(album.files || '[]');
+                if (existing.length + incoming.length > GALLERY_MAX_FILES_PER_ALBUM) {
+                    throw httpError(400, `El álbum no puede superar los ${GALLERY_MAX_FILES_PER_ALBUM} archivos.`);
+                }
+                const pending = prepareAlbumFiles(incoming, album.category);
+                const stored = saveAlbumFiles(albumId, pending);
+                const files = existing.concat(stored);
+                database.prepare('UPDATE gallery_albums SET files = ? WHERE id = ?').run(JSON.stringify(files), albumId);
+                jsonResponse(response, 200, { files });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudieron agregar los archivos.' });
+            }
+            return;
+        }
+
         const galleryFileMatch = serveApi && pathname.match(/^\/api\/gallery\/albums\/([^/]+)\/files\/([^/]+)$/);
         if (galleryFileMatch) {
-            if (request.method !== 'GET') {
-                response.setHeader('Allow', 'GET');
+            if (!['GET', 'DELETE'].includes(request.method)) {
+                response.setHeader('Allow', 'GET, DELETE');
                 jsonResponse(response, 405, { error: 'Método no permitido.' });
                 return;
             }
@@ -720,19 +837,32 @@ function createServer(options = {}) {
             const fileName = galleryFileMatch[2];
             const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId) || null;
             if (!album) {
-                jsonResponse(response, 404, { error: 'No encontrado.' });
+                jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
                 return;
             }
             const files = JSON.parse(album.files || '[]');
             const fileEntry = files.find(file => file.name === fileName);
-            if (!fileEntry) {
-                jsonResponse(response, 404, { error: 'No encontrado.' });
+            const filePath = fileEntry ? albumFileFullPath(fileEntry) : null;
+            if (!fileEntry || !filePath) {
+                jsonResponse(response, 404, { error: 'Archivo no encontrado.' });
                 return;
             }
-            const filePath = path.join(PROJECT_ROOT, fileEntry.path);
-            const uploadsRoot = path.join(PROJECT_ROOT, 'uploads');
-            if (!filePath.startsWith(uploadsRoot + path.sep)) {
-                jsonResponse(response, 404, { error: 'No encontrado.' });
+            if (request.method === 'DELETE') {
+                try {
+                    fs.unlinkSync(filePath);
+                } catch (error) {
+                    if (error.code !== 'ENOENT') {
+                        jsonResponse(response, 500, { error: 'No se pudo eliminar el archivo.' });
+                        return;
+                    }
+                }
+                const remaining = files.filter(file => file.name !== fileName);
+                database.prepare('UPDATE gallery_albums SET files = ? WHERE id = ?').run(JSON.stringify(remaining), albumId);
+                const directory = path.dirname(filePath);
+                try {
+                    if (fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
+                } catch (error) { /* se ignora si la carpeta aún tiene archivos */ }
+                jsonResponse(response, 200, { files: remaining });
                 return;
             }
             try {
@@ -757,6 +887,40 @@ function createServer(options = {}) {
             return;
         }
 
+        const newsItemMatch = serveApi && pathname.match(/^\/api\/news\/([^/]+)$/);
+        if (newsItemMatch) {
+            if (!['PATCH', 'DELETE'].includes(request.method)) {
+                response.setHeader('Allow', 'PATCH, DELETE');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!consumeAdminToken(request)) {
+                jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                return;
+            }
+            const newsId = newsItemMatch[1];
+            const existing = database.prepare('SELECT * FROM news WHERE id = ?').get(newsId);
+            if (!existing) {
+                jsonResponse(response, 404, { error: 'Noticia no encontrada.' });
+                return;
+            }
+            if (request.method === 'DELETE') {
+                database.prepare('DELETE FROM news WHERE id = ?').run(newsId);
+                jsonResponse(response, 200, { ok: true });
+                return;
+            }
+            try {
+                const values = validateNewsBody(await readJsonBody(request));
+                database.prepare(`
+                    UPDATE news SET title = ?, date = ?, category = ?, summary = ? WHERE id = ?
+                `).run(values.title, values.date, values.category, values.summary, newsId);
+                jsonResponse(response, 200, { news: { ...existing, ...values } });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo actualizar la noticia.' });
+            }
+            return;
+        }
+
         if (serveApi && pathname === '/api/news') {
             if (request.method === 'POST') {
                 const authToken = consumeAdminToken(request);
@@ -766,16 +930,7 @@ function createServer(options = {}) {
                 }
                 try {
                     const body = await readJsonBody(request);
-                    const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 140) : '';
-                    const date = typeof body?.date === 'string' ? body.date.trim() : '';
-                    const category = typeof body?.category === 'string' ? body.category.trim() : '';
-                    const summary = typeof body?.summary === 'string' ? body.summary.trim().slice(0, 600) : '';
-                    if (!title || !date || !summary) {
-                        throw httpError(400, 'Los datos de la noticia están incompletos.');
-                    }
-                    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
-                        throw httpError(400, 'La fecha de la noticia no es válida.');
-                    }
+                    const { title, date, category, summary } = validateNewsBody(body);
                     const createdAt = new Date().toISOString();
                     const newsId = crypto.randomUUID();
                     database.prepare(`
