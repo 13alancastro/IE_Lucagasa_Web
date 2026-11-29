@@ -168,10 +168,21 @@ function openModal() {
           <option value="">Selecciona un documento</option>
           <option value="Certificado de Estudios">Certificado de Estudios</option>
           <option value="Boletín de Notas">Boletín de Notas</option>
+          <option value="Diploma">Diploma</option>
           <option value="Paz y Salvo">Paz y Salvo</option>
           <option value="Constancia de Matrícula">Constancia de Matrícula</option>
         </select>
         <span class="field-error" aria-live="polite"></span>
+      </div>
+      <div class="payment-note">
+        <p class="payment-title">💳 Tarifas y forma de pago</p>
+        <ul class="payment-tariffs">
+          <li>Certificado de Estudios: <strong>$6.000</strong></li>
+          <li>Boletín de Notas: <strong>$6.000</strong></li>
+          <li>Diploma: <strong>$50.000</strong></li>
+        </ul>
+        <p class="payment-bank">${BANK_DETAILS}</p>
+        <p id="request-price" class="payment-selected" aria-live="polite">Selecciona un documento para ver su valor.</p>
       </div>
       <div class="fr">
         <label for="request-email">Correo electrónico de contacto</label>
@@ -186,6 +197,7 @@ function openModal() {
 
     <section class="form-step" data-step="3" hidden>
       <p class="form-step-hint">Paso 3 de 3 · Autorización y envío · Tiempo estimado de respuesta: 3 días hábiles</p>
+      <div class="payment-reminder">Realiza el pago en ${BANK_DETAILS} y presenta el comprobante en secretaría cuando retires tu documento.</div>
       <div class="request-privacy-note">
       Los datos se usarán para gestionar esta solicitud y responder al correo indicado. La solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>.
       </div>
@@ -222,6 +234,18 @@ function openModal() {
         const error = event.target.parentElement?.querySelector('.field-error');
         if (error) error.textContent = '';
     });
+
+    const documentSelect = form?.querySelector('#request-document');
+    const priceLabel = form?.querySelector('#request-price');
+    const updatePrice = () => {
+        if (!documentSelect || !priceLabel) return;
+        const price = DOCUMENT_PRICES[documentSelect.value];
+        priceLabel.textContent = price
+            ? `Valor del documento seleccionado: ${formatPrice(price)}`
+            : 'Selecciona un documento para ver su valor.';
+    };
+    documentSelect?.addEventListener('change', updatePrice);
+    updatePrice();
 
     overlay.classList.add('open');
     overlay.setAttribute('aria-hidden', 'false');
@@ -274,6 +298,11 @@ async function submitDocumentRequest(event) {
             : ' El aviso por correo no pudo enviarse. Comunícate con secretaría para confirmar su recepción.'));
         form.reset();
         showRequestStep(form, 1);
+        const select = form.querySelector('#request-document');
+        const label = form.querySelector('#request-price');
+        if (select && label) {
+            select.dispatchEvent(new Event('change'));
+        }
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
         status.classList.add('is-error');
@@ -363,6 +392,18 @@ const GALLERY_DB_NAME = 'luca-gallery-v1';
 const GALLERY_MAX_BYTES = 25 * 1024 * 1024;
 // La API se sirve a través del mismo origen: el frontend reenvía /api/* al backend.
 const API_BASE = '';
+
+// Tarifas institucionales de documentos (pesos colombianos).
+const DOCUMENT_PRICES = Object.freeze({
+    'Certificado de Estudios': 6000,
+    'Boletín de Notas': 6000,
+    'Diploma': 50000
+});
+const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
+
+function formatPrice(value) {
+    return '$' + new Intl.NumberFormat('es-CO').format(value);
+}
 let galleryAdminSession = false;
 
 function galleryAuthHeaders() {

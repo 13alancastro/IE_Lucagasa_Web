@@ -15,6 +15,7 @@ const REQUEST_TYPES = new Set(['Cédula de Ciudadanía', 'Cédula de Extranjerí
 const REQUESTED_DOCUMENTS = new Set([
     'Certificado de Estudios',
     'Boletín de Notas',
+    'Diploma',
     'Paz y Salvo',
     'Constancia de Matrícula'
 ]);

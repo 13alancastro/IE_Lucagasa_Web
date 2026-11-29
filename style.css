@@ -528,6 +528,14 @@ body{color:#203322}
 .field-error{display:block;min-height:1rem;margin-top:.25rem;color:#b3261e;font-size:.72rem;font-weight:600}
 .request-code{display:inline-block;margin-top:.4rem;padding:.45rem .7rem;border-radius:6px;background:#eef8e9;color:var(--green);font-family:monospace;font-weight:700;word-break:break-all}
 
+/* Tarifas y forma de pago */
+.payment-note,.payment-reminder{margin:.2rem 0 1rem;padding:.85rem 1rem;border:1px solid #e3d5a4;border-left:4px solid var(--gold);border-radius:8px;background:#fffdf4}
+.payment-title{margin-bottom:.45rem;color:var(--navy);font-weight:700;font-size:.85rem}
+.payment-tariffs{margin:.2rem 0 .5rem;padding-left:1.1rem;font-size:.8rem;color:#42563c;line-height:1.7}
+.payment-bank{margin:.35rem 0;font-size:.82rem;font-weight:700;color:var(--green)}
+.payment-selected{margin:.45rem 0 0;font-size:.8rem;color:var(--navy)}
+.payment-reminder{font-size:.78rem;color:#5b4a17}
+
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }

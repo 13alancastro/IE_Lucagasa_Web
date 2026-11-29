@@ -484,6 +484,30 @@ test('el frontend reenvía /api/* al backend cuando está configurado', async ()
     }
 });
 
+test('acepta diploma como documento solicitado y muestra las tarifas y la cuenta bancaria', async () => {
+    const response = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...validRequest, document: 'Diploma' })
+    });
+    assert.equal(response.status, 201);
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /086300028431/);
+    assert.match(script, /Certificado de Estudios: <strong>\$6\.000<\/strong>/);
+    assert.match(script, /Boletín de Notas: <strong>\$6\.000<\/strong>/);
+    assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
+});
+
+test('sigue rechazando documentos no permitidos', async () => {
+    const response = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...validRequest, document: 'Documento inexistente' })
+    });
+    assert.equal(response.status, 400);
+});
+
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
     const name = backupDatabase(database, databasePath);
     const backupPath = path.join(path.dirname(databasePath), 'backups', name);

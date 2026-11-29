@@ -107,6 +107,20 @@ Tras iniciar sesión, el servidor emite una cookie `HttpOnly` (`admin_token`, vi
 
 **Documentos permitidos:** solo se aceptan solicitudes con **Cédula de Ciudadanía** o **Cédula de Extranjería**. No se permiten solicitudes con Tarjeta de Identidad (menores de edad).
 
+### 💳 Tarifas y forma de pago
+
+| Documento | Valor |
+|---|---|
+| Certificado de Estudios | $6.000 |
+| Boletín de Notas | $6.000 |
+| Diploma | $50.000 |
+
+- **Banco:** Banco Agrario
+- **Tipo de cuenta:** Ahorros
+- **Número:** 086300028431
+
+Estas tarifas y los datos bancarios se muestran dentro del formulario de solicitud (paso 2) y en el recordatorio del paso 3.
+
 ## 🛡️ Seguridad
 
 - Cabeceras: CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`.
