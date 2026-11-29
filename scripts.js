@@ -989,10 +989,3 @@ function filterNews() {
 document.getElementById('news-search-input')?.addEventListener('input', filterNews);
 
 window.addEventListener('DOMContentLoaded', initializeGallery);
-
-// PWA: cachea solo archivos estáticos del frontend; nunca intercepta la API.
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
-    });
-}
