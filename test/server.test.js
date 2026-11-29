@@ -499,13 +499,15 @@ test('acepta diploma como documento solicitado y muestra las tarifas y la cuenta
     assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
 });
 
-test('sigue rechazando documentos no permitidos', async () => {
-    const response = await fetch(`${baseUrl}/api/document-requests`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...validRequest, document: 'Documento inexistente' })
-    });
-    assert.equal(response.status, 400);
+test('rechaza documentos no permitidos (incluidos Paz y Salvo y Constancia de Matrícula)', async () => {
+    for (const document of ['Documento inexistente', 'Paz y Salvo', 'Constancia de Matrícula']) {
+        const response = await fetch(`${baseUrl}/api/document-requests`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...validRequest, document })
+        });
+        assert.equal(response.status, 400, `${document} debe ser rechazado`);
+    }
 });
 
 test('crea respaldos de la base de datos con VACUUM INTO', () => {

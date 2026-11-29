@@ -15,9 +15,7 @@ const REQUEST_TYPES = new Set(['Cédula de Ciudadanía', 'Cédula de Extranjerí
 const REQUESTED_DOCUMENTS = new Set([
     'Certificado de Estudios',
     'Boletín de Notas',
-    'Diploma',
-    'Paz y Salvo',
-    'Constancia de Matrícula'
+    'Diploma'
 ]);
 const GALLERY_MAX_FILE_BYTES = 25 * 1024 * 1024;
 const GALLERY_MAX_FILES_PER_ALBUM = 10;

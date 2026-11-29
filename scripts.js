@@ -169,8 +169,6 @@ function openModal() {
           <option value="Certificado de Estudios">Certificado de Estudios</option>
           <option value="Boletín de Notas">Boletín de Notas</option>
           <option value="Diploma">Diploma</option>
-          <option value="Paz y Salvo">Paz y Salvo</option>
-          <option value="Constancia de Matrícula">Constancia de Matrícula</option>
         </select>
         <span class="field-error" aria-live="polite"></span>
       </div>
