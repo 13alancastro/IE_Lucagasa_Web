@@ -705,7 +705,7 @@ test('exige captcha y valida el número de documento', async () => {
     const badCedula = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withCaptcha({ ...validRequest, documentType: 'Cédula de Ciudadanía', documentNumber: '1010101019' }))
+        body: JSON.stringify(withCaptcha({ ...validRequest, documentType: 'Cédula de Ciudadanía', documentNumber: 'abc12345' }))
     });
     assert.equal(badCedula.status, 400);
 

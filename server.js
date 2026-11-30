@@ -239,18 +239,10 @@ function assertSafeText(value, fieldName) {
     }
 }
 
-function isValidDocumentNumber(documentType, value) {
-    if (!/^\d{6,10}$/.test(value)) return false;
-    // Las cédulas de ciudadanía de 10 dígitos llevan dígito de verificación.
-    if (documentType !== 'Cédula de Ciudadanía' || value.length !== 10) return true;
-    let sum = 0;
-    for (let index = 0; index < 9; index += 1) {
-        let product = Number(value[index]) * (index % 2 === 0 ? 1 : 2);
-        if (product > 9) product -= 9;
-        sum += product;
-    }
-    const expected = (10 - (sum % 10)) % 10;
-    return expected === Number(value[9]);
+function isValidDocumentNumber(value) {
+    // Se aceptan cédulas y cédulas de extranjería con 6 a 12 dígitos.
+    // No se aplica dígito verificador: existen cédulas válidas de formatos anteriores.
+    return /^\d{6,12}$/.test(value);
 }
 
 function createCaptchaStore() {
@@ -324,8 +316,8 @@ function normalizeAndValidate(body) {
     if (!REQUEST_TYPES.has(documentType)) {
         throw httpError(400, 'Selecciona un tipo de documento válido.');
     }
-    if (!isValidDocumentNumber(documentType, documentNumber)) {
-        throw httpError(400, 'El número de documento no es válido. Usa solo dígitos (6 a 10) y verifica la cédula.');
+    if (!isValidDocumentNumber(documentNumber)) {
+        throw httpError(400, 'El número de documento debe tener entre 6 y 12 dígitos, sin puntos ni espacios.');
     }
     if (!REQUESTED_DOCUMENTS.has(document)) {
         throw httpError(400, 'Selecciona un documento válido.');

@@ -101,9 +101,8 @@ function validateRequestStep(step) {
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(field.value)) {
             message = 'Escribe un correo electrónico válido.';
         } else if (field.id === 'request-document-number') {
-            const tipo = form.querySelector('#request-document-type')?.value || '';
-            if (!documentNumberEsValido(tipo, field.value)) {
-                message = 'El documento debe tener entre 6 y 10 dígitos y ser válido.';
+            if (!documentNumberEsValido(field.value)) {
+                message = 'Escribe entre 6 y 12 dígitos, sin puntos ni espacios.';
             }
         }
         if (error) error.textContent = message;
@@ -156,7 +155,7 @@ function openModal() {
         </div>
         <div class="fr">
           <label for="request-document-number">Número de documento</label>
-          <input id="request-document-number" name="documentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" autocomplete="off" placeholder="Solo números, sin puntos" required />
+          <input id="request-document-number" name="documentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="Ej.: 12345678" required />
           <span class="field-error" aria-live="polite"></span>
         </div>
       </div>
@@ -240,6 +239,9 @@ function openModal() {
         if (back) showRequestStep(form, Number(back.dataset.back));
     });
     form?.addEventListener('input', event => {
+        if (event.target.id === 'request-document-number') {
+            event.target.value = event.target.value.replace(/\D/g, '').slice(0, 12);
+        }
         const error = event.target.parentElement?.querySelector('.field-error');
         if (error) error.textContent = '';
     });
@@ -420,16 +422,8 @@ function formatPrice(value) {
     return '$' + new Intl.NumberFormat('es-CO').format(value);
 }
 
-function documentNumberEsValido(tipo, numero) {
-    if (!/^\d{6,10}$/.test(numero)) return false;
-    if (tipo !== 'Cédula de Ciudadanía' || numero.length !== 10) return true;
-    let suma = 0;
-    for (let index = 0; index < 9; index += 1) {
-        let producto = Number(numero[index]) * (index % 2 === 0 ? 1 : 2);
-        if (producto > 9) producto -= 9;
-        suma += producto;
-    }
-    return (10 - (suma % 10)) % 10 === Number(numero[9]);
+function documentNumberEsValido(numero) {
+    return /^\d{6,12}$/.test(numero);
 }
 
 async function refreshDocumentCaptcha() {
