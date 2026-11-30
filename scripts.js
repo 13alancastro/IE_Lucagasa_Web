@@ -100,8 +100,11 @@ function validateRequestStep(step) {
             message = 'Este campo es obligatorio.';
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(field.value)) {
             message = 'Escribe un correo electrónico válido.';
-        } else if (field.id === 'request-document-number' && !/^[\d. -]{4,30}$/.test(field.value)) {
-            message = 'Revisa el número de documento.';
+        } else if (field.id === 'request-document-number') {
+            const tipo = form.querySelector('#request-document-type')?.value || '';
+            if (!documentNumberEsValido(tipo, field.value)) {
+                message = 'El documento debe tener entre 6 y 10 dígitos y ser válido.';
+            }
         }
         if (error) error.textContent = message;
         if (message) valid = false;
@@ -153,7 +156,7 @@ function openModal() {
         </div>
         <div class="fr">
           <label for="request-document-number">Número de documento</label>
-          <input id="request-document-number" name="documentNumber" type="text" inputmode="numeric" maxlength="30" autocomplete="off" placeholder="Número..." required />
+          <input id="request-document-number" name="documentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" autocomplete="off" placeholder="Solo números, sin puntos" required />
           <span class="field-error" aria-live="polite"></span>
         </div>
       </div>
@@ -196,6 +199,14 @@ function openModal() {
     <section class="form-step" data-step="3" hidden>
       <p class="form-step-hint">Paso 3 de 3 · Autorización y envío · Tiempo estimado de respuesta: 3 días hábiles</p>
       <div class="payment-reminder">Realiza el pago en ${BANK_DETAILS} y presenta el comprobante en secretaría cuando retires tu documento.</div>
+      <div class="fr captcha-block">
+        <label for="request-captcha">Verificación de seguridad</label>
+        <img id="request-captcha-image" class="captcha-image" alt="Código de verificación" />
+        <input id="request-captcha" name="captchaAnswer" type="text" maxlength="4" autocomplete="off" placeholder="Escribe los 4 caracteres" style="text-transform:uppercase" required />
+        <input id="request-captcha-token" name="captchaToken" type="hidden" />
+        <button type="button" id="request-captcha-refresh" class="btn btn-navy">↻ Cambiar código</button>
+        <span class="field-error" aria-live="polite"></span>
+      </div>
       <div class="request-privacy-note">
       Al enviar, la información de este formulario se remite al correo institucional <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>. Los datos se usarán para gestionar la solicitud y responder al correo indicado; la solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a esa misma dirección.
       </div>
@@ -244,6 +255,8 @@ function openModal() {
     };
     documentSelect?.addEventListener('change', updatePrice);
     updatePrice();
+    form?.querySelector('#request-captcha-refresh')?.addEventListener('click', refreshDocumentCaptcha);
+    refreshDocumentCaptcha();
 
     overlay.classList.add('open');
     overlay.setAttribute('aria-hidden', 'false');
@@ -263,7 +276,9 @@ async function submitDocumentRequest(event) {
         document: formData.get('document'),
         email: formData.get('email'),
         consent: formData.get('consent') === 'on',
-        website: formData.get('website')
+        website: formData.get('website'),
+        captchaToken: formData.get('captchaToken'),
+        captchaAnswer: formData.get('captchaAnswer')
     };
 
     status.textContent = 'Enviando la solicitud…';
@@ -301,9 +316,11 @@ async function submitDocumentRequest(event) {
         if (select && label) {
             select.dispatchEvent(new Event('change'));
         }
+        refreshDocumentCaptcha();
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
         status.classList.add('is-error');
+        refreshDocumentCaptcha();
     } finally {
         submitButton.disabled = false;
     }
@@ -401,6 +418,36 @@ const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
 
 function formatPrice(value) {
     return '$' + new Intl.NumberFormat('es-CO').format(value);
+}
+
+function documentNumberEsValido(tipo, numero) {
+    if (!/^\d{6,10}$/.test(numero)) return false;
+    if (tipo !== 'Cédula de Ciudadanía' || numero.length !== 10) return true;
+    let suma = 0;
+    for (let index = 0; index < 9; index += 1) {
+        let producto = Number(numero[index]) * (index % 2 === 0 ? 1 : 2);
+        if (producto > 9) producto -= 9;
+        suma += producto;
+    }
+    return (10 - (suma % 10)) % 10 === Number(numero[9]);
+}
+
+async function refreshDocumentCaptcha() {
+    const form = document.getElementById('document-request-form');
+    if (!form) return;
+    const image = form.querySelector('#request-captcha-image');
+    const tokenInput = form.querySelector('#request-captcha-token');
+    const answerInput = form.querySelector('#request-captcha');
+    try {
+        const response = await fetch(API_BASE + '/api/captcha');
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudo cargar la verificación.');
+        if (tokenInput) tokenInput.value = result.token;
+        if (image) image.src = result.image;
+        if (answerInput) answerInput.value = '';
+    } catch (error) {
+        mostrarToast(error.message || 'No se pudo cargar la verificación.');
+    }
 }
 let galleryAdminSession = false;
 
@@ -676,35 +723,46 @@ async function refreshGallery() {
     galleryReleaseObjectUrls();
     list.replaceChildren();
 
-    if (galleryAdminSession) {
-        await galleryLoadServerAlbums(list, empty);
-        return;
+    let serverAlbums = [];
+    let localAlbums = [];
+    try {
+        const response = await fetch(API_BASE + '/api/gallery/public-albums');
+        const result = await response.json().catch(() => ({}));
+        if (response.ok) serverAlbums = (result.albums || []).map(album => ({ ...album, source: 'server' }));
+    } catch (error) {
+        console.warn('No se pudieron cargar los álbumes públicos.', error);
+    }
+    if (!galleryAdminSession) {
+        try {
+            localAlbums = (await galleryReadAll('albums')).map(album => ({ ...album, source: 'local' }));
+        } catch (error) {
+            console.warn('No se pudo abrir la galería local.', error);
+        }
     }
 
-    try {
-        const albums = await galleryReadAll('albums');
-        const counts = { documentos: 0, videos: 0, fotos: 0 };
-        albums.forEach(album => { counts[album.category] = (counts[album.category] || 0) + 1; });
-        Object.keys(counts).forEach(category => {
-            const counter = document.getElementById('count-' + category);
-            if (counter) counter.textContent = counts[category];
-        });
+    const albums = serverAlbums.concat(localAlbums);
+    const counts = { documentos: 0, videos: 0, fotos: 0 };
+    albums.forEach(album => { counts[album.category] = (counts[album.category] || 0) + 1; });
+    Object.keys(counts).forEach(category => {
+        const counter = document.getElementById('count-' + category);
+        if (counter) counter.textContent = counts[category];
+    });
 
-        const visibleAlbums = albums
-            .filter(album => album.category === galleryActiveCategory)
-            .sort((a, b) => b.createdAt - a.createdAt);
-        const categoryTitle = GALLERY_CATEGORIES[galleryActiveCategory].title;
-        const resultsTitle = document.getElementById('gallery-results-title');
-        const albumCount = document.getElementById('gallery-album-count');
-        if (resultsTitle) resultsTitle.textContent = 'Álbumes de ' + categoryTitle.toLowerCase();
-        if (albumCount) albumCount.textContent = visibleAlbums.length + (visibleAlbums.length === 1 ? ' álbum' : ' álbumes');
-        empty.hidden = visibleAlbums.length > 0;
-        for (const album of visibleAlbums) {
+    const visibleAlbums = albums
+        .filter(album => album.category === galleryActiveCategory)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const categoryTitle = GALLERY_CATEGORIES[galleryActiveCategory].title;
+    const resultsTitle = document.getElementById('gallery-results-title');
+    const albumCount = document.getElementById('gallery-album-count');
+    if (resultsTitle) resultsTitle.textContent = 'Álbumes de ' + categoryTitle.toLowerCase();
+    if (albumCount) albumCount.textContent = visibleAlbums.length + (visibleAlbums.length === 1 ? ' álbum' : ' álbumes');
+    empty.hidden = visibleAlbums.length > 0;
+    for (const album of visibleAlbums) {
+        if (album.source === 'server') {
+            list.appendChild(await galleryRenderServerAlbum(album, galleryAdminSession));
+        } else {
             list.appendChild(await galleryRenderAlbum(album));
         }
-    } catch (error) {
-        empty.hidden = false;
-        empty.textContent = 'No fue posible abrir la galería en este navegador. ' + error.message;
     }
 }
 
@@ -725,7 +783,7 @@ async function galleryLoadServerAlbums(list, empty) {
     }
 }
 
-async function galleryRenderServerAlbum(album) {
+async function galleryRenderServerAlbum(album, admin = false) {
     const card = document.createElement('article');
     card.className = 'gallery-album-card';
     const header = document.createElement('div');
@@ -742,7 +800,7 @@ async function galleryRenderServerAlbum(album) {
     header.append(titleGroup, category);
     card.appendChild(header);
 
-    if (galleryAdminSession) {
+    if (admin) {
         const controls = document.createElement('div');
         controls.className = 'gallery-album-controls';
 
@@ -767,7 +825,29 @@ async function galleryRenderServerAlbum(album) {
         });
         addButton.addEventListener('click', () => fileInput.click());
 
-        controls.append(renameButton, addButton, fileInput);
+        const deleteAlbumButton = document.createElement('button');
+        deleteAlbumButton.type = 'button';
+        deleteAlbumButton.className = 'btn btn-navy gallery-album-action';
+        deleteAlbumButton.textContent = '🗑 Eliminar álbum';
+        deleteAlbumButton.dataset.albumId = album.id;
+        deleteAlbumButton.addEventListener('click', async () => {
+            if (!window.confirm('¿Eliminar el álbum "' + album.title + '" y todos sus archivos?')) return;
+            try {
+                const response = await fetch(`${API_BASE}/api/gallery/albums/${encodeURIComponent(album.id)}`, {
+                    method: 'DELETE',
+                    headers: galleryAuthHeaders(),
+                    credentials: 'include'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'No se pudo eliminar el álbum.');
+                mostrarToast('Álbum eliminado.');
+                await refreshGallery();
+            } catch (error) {
+                mostrarToast(error.message || 'No se pudo eliminar el álbum.');
+            }
+        });
+
+        controls.append(renameButton, addButton, deleteAlbumButton, fileInput);
         card.appendChild(controls);
     }
 
@@ -775,7 +855,7 @@ async function galleryRenderServerAlbum(album) {
     mediaGrid.className = 'gallery-media-grid';
     const items = [];
     for (const file of album.files || []) {
-        const item = await galleryCreateServerMedia(album.id, file);
+        const item = await galleryCreateServerMedia(album.id, file, admin);
         if (item) items.push(item);
     }
     items.forEach(item => mediaGrid.appendChild(item));
@@ -790,8 +870,9 @@ async function galleryRenderServerAlbum(album) {
     return card;
 }
 
-async function galleryCreateServerMedia(albumId, file) {
-    const response = await fetch(`${API_BASE}/api/gallery/albums/${encodeURIComponent(albumId)}/files/${encodeURIComponent(file.name)}`, { headers: galleryAuthHeaders(), credentials: 'include' });
+async function galleryCreateServerMedia(albumId, file, admin = false) {
+    const basePath = admin ? '/api/gallery/albums' : '/api/gallery/public-albums';
+    const response = await fetch(`${API_BASE}${basePath}/${encodeURIComponent(albumId)}/files/${encodeURIComponent(file.name)}`, { headers: galleryAuthHeaders(), credentials: 'include' });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) return null;
     const media = document.createElement('div');
@@ -821,7 +902,7 @@ async function galleryCreateServerMedia(albumId, file) {
     const fileInfo = document.createElement('small');
     fileInfo.textContent = galleryFormatSize(result.size);
     media.appendChild(fileInfo);
-    if (galleryAdminSession) {
+    if (admin) {
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'gallery-file-delete';

@@ -136,6 +136,8 @@ Todas estas operaciones requieren la cookie de administrador y están protegidas
 
 Estas tarifas y los datos bancarios se muestran dentro del formulario de solicitud (paso 2) y en el recordatorio del paso 3.
 
+El formulario además exige un **CAPTCHA** generado por el servidor (`GET /api/captcha`, imagen SVG, válido 5 minutos y de un solo uso) y valida el número de documento: solo dígitos (6 a 10) y, para cédulas de ciudadanía de 10 dígitos, el dígito de verificación.
+
 ## 🛡️ Seguridad
 
 - Cabeceras: CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`.

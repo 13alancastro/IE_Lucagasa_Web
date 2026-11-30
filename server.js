@@ -239,6 +239,65 @@ function assertSafeText(value, fieldName) {
     }
 }
 
+function isValidDocumentNumber(documentType, value) {
+    if (!/^\d{6,10}$/.test(value)) return false;
+    // Las cédulas de ciudadanía de 10 dígitos llevan dígito de verificación.
+    if (documentType !== 'Cédula de Ciudadanía' || value.length !== 10) return true;
+    let sum = 0;
+    for (let index = 0; index < 9; index += 1) {
+        let product = Number(value[index]) * (index % 2 === 0 ? 1 : 2);
+        if (product > 9) product -= 9;
+        sum += product;
+    }
+    const expected = (10 - (sum % 10)) % 10;
+    return expected === Number(value[9]);
+}
+
+function createCaptchaStore() {
+    const challenges = new Map();
+    const ttlMs = 5 * 60 * 1000;
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const hash = value => crypto.createHash('sha256').update(value).digest();
+
+    return {
+        issue() {
+            let answer = '';
+            for (let index = 0; index < 4; index += 1) {
+                answer += alphabet[crypto.randomInt(alphabet.length)];
+            }
+            const token = crypto.randomUUID();
+            challenges.set(token, { hash: hash(answer), expiresAt: Date.now() + ttlMs });
+            for (const [key, entry] of challenges) {
+                if (entry.expiresAt < Date.now()) challenges.delete(key);
+            }
+            return { token, answer };
+        },
+        verify(token, value) {
+            if (typeof token !== 'string' || typeof value !== 'string') return false;
+            const entry = challenges.get(token);
+            if (!entry) return false;
+            challenges.delete(token); // un solo uso
+            if (entry.expiresAt < Date.now()) return false;
+            const candidate = hash(value.trim().toUpperCase());
+            return candidate.length === entry.hash.length && crypto.timingSafeEqual(candidate, entry.hash);
+        }
+    };
+}
+
+function captchaDataUrl(answer) {
+    const colors = ['#0d2240', '#1a7c3e', '#b3261e', '#d4a017'];
+    let characters = '';
+    for (let index = 0; index < answer.length; index += 1) {
+        const x = 18 + index * 34;
+        const y = 32 + crypto.randomInt(-5, 6);
+        const rotation = crypto.randomInt(-16, 17);
+        const color = colors[crypto.randomInt(colors.length)];
+        characters += `<text x="${x}" y="${y}" fill="${color}" font-family="monospace" font-size="25" font-weight="bold" transform="rotate(${rotation} ${x} ${y})">${answer[index]}</text>`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="50" viewBox="0 0 150 50"><rect width="100%" height="100%" fill="#f4f7ee"/><path d="M0 38 L150 12" stroke="#dce9ad" stroke-width="2"/>${characters}</svg>`;
+    return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+}
+
 function normalizeAndValidate(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         throw httpError(400, 'Completa todos los campos requeridos.');
@@ -265,8 +324,8 @@ function normalizeAndValidate(body) {
     if (!REQUEST_TYPES.has(documentType)) {
         throw httpError(400, 'Selecciona un tipo de documento válido.');
     }
-    if (!/^[\d. -]{4,30}$/.test(documentNumber)) {
-        throw httpError(400, 'Revisa el número de documento.');
+    if (!isValidDocumentNumber(documentType, documentNumber)) {
+        throw httpError(400, 'El número de documento no es válido. Usa solo dígitos (6 a 10) y verifica la cédula.');
     }
     if (!REQUESTED_DOCUMENTS.has(document)) {
         throw httpError(400, 'Selecciona un documento válido.');
@@ -334,6 +393,27 @@ function albumFileFullPath(entry) {
     const filePath = path.resolve(PROJECT_ROOT, entry.path);
     if (!filePath.startsWith(uploadsRoot + path.sep)) return null;
     return filePath;
+}
+
+function sendGalleryFile(database, albumId, fileName, response) {
+    const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId);
+    if (!album) {
+        jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
+        return;
+    }
+    const files = JSON.parse(album.files || '[]');
+    const fileEntry = files.find(file => file.name === fileName);
+    const filePath = fileEntry ? albumFileFullPath(fileEntry) : null;
+    if (!filePath) {
+        jsonResponse(response, 404, { error: 'Archivo no encontrado.' });
+        return;
+    }
+    try {
+        const buffer = fs.readFileSync(filePath);
+        jsonResponse(response, 200, { name: fileEntry.name, type: fileEntry.type, size: buffer.length, base64: buffer.toString('base64') });
+    } catch {
+        jsonResponse(response, 404, { error: 'No encontrado.' });
+    }
 }
 
 function validateNewsBody(body) {
@@ -495,6 +575,7 @@ function createServer(options = {}) {
     const rateLimit = options.rateLimit || { maxRequests: 10, windowMs: 15 * 60 * 1000 };
     const adminPassword = options.adminPassword !== undefined ? options.adminPassword : config.adminPassword;
     const adminSessions = new Map();
+    const captchaStore = options.captchaStore || createCaptchaStore();
 
     const serveApi = options.api !== false;
     const serveStaticFrontend = options.serveStatic !== false;
@@ -521,6 +602,7 @@ function createServer(options = {}) {
         };
     }
     const isRateLimited = createRateLimiter(rateLimit);
+    const isCaptchaRateLimited = createRateLimiter({ maxRequests: 30, windowMs: 15 * 60 * 1000 });
 
     function issueAdminToken() {
         const token = crypto.randomUUID();
@@ -605,6 +687,25 @@ function createServer(options = {}) {
             return;
         }
 
+        if (serveApi && pathname === '/api/captcha') {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!isCaptchaRateLimited(request)) {
+                jsonResponse(response, 429, { error: 'Demasiados intentos. Intenta más tarde.' });
+                return;
+            }
+            const challenge = captchaStore.issue();
+            jsonResponse(response, 200, {
+                token: challenge.token,
+                image: captchaDataUrl(challenge.answer),
+                expiresIn: 300
+            });
+            return;
+        }
+
         if (serveApi && pathname === '/api/document-requests') {
             if (request.method !== 'POST') {
                 response.setHeader('Allow', 'POST');
@@ -621,6 +722,10 @@ function createServer(options = {}) {
                 const body = await readJsonBody(request);
                 if (typeof body?.website === 'string' && body.website.trim()) {
                     jsonResponse(response, 201, { id: null, emailSent: false, discarded: true });
+                    return;
+                }
+                if (!captchaStore.verify(body?.captchaToken, body?.captchaAnswer)) {
+                    jsonResponse(response, 400, { error: 'La verificación captcha es incorrecta o expiró.' });
                     return;
                 }
                 const values = normalizeAndValidate(body);
@@ -659,6 +764,39 @@ function createServer(options = {}) {
                     error: error.statusCode ? error.message : 'No se pudo guardar la solicitud. Intenta de nuevo.'
                 });
             }
+            return;
+        }
+
+        if (serveApi && pathname === '/api/gallery/public-albums') {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            const category = requestUrl.searchParams.get('category');
+            const rows = database.prepare('SELECT * FROM gallery_albums ORDER BY created_at DESC').all();
+            const albums = rows
+                .filter(row => !category || row.category === category)
+                .map(row => ({
+                    id: row.id,
+                    title: row.title,
+                    teacher: row.teacher,
+                    category: row.category,
+                    createdAt: row.created_at,
+                    files: JSON.parse(row.files || '[]')
+                }));
+            jsonResponse(response, 200, { albums });
+            return;
+        }
+
+        const publicFileMatch = serveApi && pathname.match(/^\/api\/gallery\/public-albums\/([^/]+)\/files\/([^/]+)$/);
+        if (publicFileMatch) {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            sendGalleryFile(database, publicFileMatch[1], publicFileMatch[2], response);
             return;
         }
 
@@ -756,8 +894,8 @@ function createServer(options = {}) {
 
         const galleryAlbumMatch = serveApi && pathname.match(/^\/api\/gallery\/albums\/([^/]+)$/);
         if (galleryAlbumMatch) {
-            if (request.method !== 'PATCH') {
-                response.setHeader('Allow', 'PATCH');
+            if (!['PATCH', 'DELETE'].includes(request.method)) {
+                response.setHeader('Allow', 'PATCH, DELETE');
                 jsonResponse(response, 405, { error: 'Método no permitido.' });
                 return;
             }
@@ -770,6 +908,18 @@ function createServer(options = {}) {
                 const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId);
                 if (!album) {
                     jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
+                    return;
+                }
+                if (request.method === 'DELETE') {
+                    for (const entry of JSON.parse(album.files || '[]')) {
+                        const filePath = albumFileFullPath(entry);
+                        if (filePath) {
+                            try { fs.unlinkSync(filePath); } catch (error) { /* el archivo ya no existe */ }
+                        }
+                    }
+                    fs.rmSync(path.join(PROJECT_ROOT, 'uploads', albumId), { recursive: true, force: true });
+                    database.prepare('DELETE FROM gallery_albums WHERE id = ?').run(albumId);
+                    jsonResponse(response, 200, { ok: true });
                     return;
                 }
                 const body = await readJsonBody(request);
@@ -1034,6 +1184,7 @@ if (require.main === module) {
 module.exports = {
     CONSENT_VERSION,
     backupDatabase,
+    createCaptchaStore,
     createDatabase,
     createServer,
     mailIsConfigured,

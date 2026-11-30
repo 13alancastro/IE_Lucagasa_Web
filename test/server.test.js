@@ -5,13 +5,19 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
-const { backupDatabase, createDatabase, createServer, sendEmailNotification } = require('../server');
+const { backupDatabase, createCaptchaStore, createDatabase, createServer, sendEmailNotification } = require('../server');
 
-const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'solicitudes-ie-'));
+const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'solicitudes-'));
 const databasePath = path.join(tempDirectory, 'requests.sqlite');
 const database = createDatabase(databasePath);
+const captchaStore = createCaptchaStore();
+const withCaptcha = body => {
+    const challenge = captchaStore.issue();
+    return { ...body, captchaToken: challenge.token, captchaAnswer: challenge.answer };
+};
 const server = createServer({
     database,
+    captchaStore,
     config: {},
     sendNotification: async () => false,
     rateLimit: { maxRequests: 100, windowMs: 60000 }
@@ -57,7 +63,7 @@ test('guarda una solicitud válida y registra el consentimiento aunque SMTP no e
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(validRequest)
+        body: JSON.stringify(withCaptcha(validRequest))
     });
     const result = await response.json();
     assert.equal(response.status, 201);
@@ -76,7 +82,7 @@ test('rechaza la solicitud si falta el consentimiento y no guarda datos', async 
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...validRequest, consent: false })
+        body: JSON.stringify(withCaptcha({ ...validRequest, consent: false }))
     });
     assert.equal(response.status, 400);
     assert.match((await response.json()).error, /privacidad/i);
@@ -93,7 +99,7 @@ test('valida los valores permitidos y el formato del correo', async () => {
         const response = await fetch(`${baseUrl}/api/document-requests`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...validRequest, ...change })
+            body: JSON.stringify(withCaptcha({ ...validRequest, ...change }))
         });
         assert.equal(response.status, 400);
     }
@@ -104,7 +110,7 @@ test('ignora el señuelo automático sin guardar la solicitud', async () => {
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...validRequest, website: 'bot' })
+        body: JSON.stringify(withCaptcha({ ...validRequest, website: 'bot' }))
     });
     assert.equal(response.status, 201);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM document_requests').get().count, 1);
@@ -195,7 +201,7 @@ test('rechaza solicitudes con cuerpo excesivamente grande', async () => {
     const oversized = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...validRequest, name: 'A'.repeat(20000) })
+        body: JSON.stringify(withCaptcha({ ...validRequest, name: 'A'.repeat(20000) }))
     });
     assert.equal(oversized.status, 413);
 });
@@ -203,6 +209,7 @@ test('rechaza solicitudes con cuerpo excesivamente grande', async () => {
 test('aplica rate limiting a las solicitudes de la API', async () => {
     const limitedServer = createServer({
         database,
+        captchaStore,
         config: {},
         sendNotification: async () => false,
         rateLimit: { maxRequests: 2, windowMs: 60000 }
@@ -217,17 +224,17 @@ test('aplica rate limiting a las solicitudes de la API', async () => {
         const first = await fetch(`${limitedBaseUrl}/api/document-requests`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...validRequest, website: 'bot' })
+            body: JSON.stringify(withCaptcha({ ...validRequest, website: 'bot' }))
         });
         const second = await fetch(`${limitedBaseUrl}/api/document-requests`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...validRequest, website: 'bot' })
+            body: JSON.stringify(withCaptcha({ ...validRequest, website: 'bot' }))
         });
         const third = await fetch(`${limitedBaseUrl}/api/document-requests`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...validRequest, website: 'bot' })
+            body: JSON.stringify(withCaptcha({ ...validRequest, website: 'bot' }))
         });
         assert.equal(first.status, 201);
         assert.equal(second.status, 201);
@@ -240,6 +247,7 @@ test('aplica rate limiting a las solicitudes de la API', async () => {
 test('exige la contraseña de administrador para subir álbumes a la galería', async () => {
     const adminServer = createServer({
         database,
+        captchaStore,
         config: {},
         adminPassword: 'test-admin-pass',
         sendNotification: async () => false,
@@ -295,6 +303,7 @@ test('exige la contraseña de administrador para subir álbumes a la galería', 
 test('permite a un administrador autenticado publicar y listar noticias', async () => {
     const newsServer = createServer({
         database,
+        captchaStore,
         config: {},
         adminPassword: 'test-admin-pass',
         sendNotification: async () => false,
@@ -340,6 +349,7 @@ test('permite a un administrador autenticado publicar y listar noticias', async 
 test('limita los intentos de inicio de sesión del administrador', async () => {
     const bruteServer = createServer({
         database,
+        captchaStore,
         config: {},
         adminPassword: 'test-admin-pass',
         sendNotification: async () => false,
@@ -371,7 +381,7 @@ test('permite solicitudes con cédula de ciudadanía o cédula de extranjería',
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...validRequest, documentType: 'Cédula de Extranjería' })
+        body: JSON.stringify(withCaptcha({ ...validRequest, documentType: 'Cédula de Extranjería' }))
     });
     assert.equal(response.status, 201);
 });
@@ -379,6 +389,7 @@ test('permite solicitudes con cédula de ciudadanía o cédula de extranjería',
 test('cierra la sesión del administrador al usar el endpoint de logout', async () => {
     const logoutServer = createServer({
         database,
+        captchaStore,
         config: {},
         adminPassword: 'test-admin-pass',
         sendNotification: async () => false,
@@ -426,6 +437,7 @@ test('sirve los archivos de SEO y PWA sin exponer archivos privados', async () =
 test('permite CORS solo a los orígenes configurados del frontend', async () => {
     const corsServer = createServer({
         database,
+        captchaStore,
         config: { corsOrigins: ['http://127.0.0.1:8080'] },
         sendNotification: async () => false
     });
@@ -456,6 +468,7 @@ test('permite CORS solo a los orígenes configurados del frontend', async () => 
 test('el frontend reenvía /api/* al backend cuando está configurado', async () => {
     const backend = createServer({
         database,
+        captchaStore,
         config: {},
         serveStatic: false,
         sendNotification: async () => false
@@ -467,6 +480,7 @@ test('el frontend reenvía /api/* al backend cuando está configurado', async ()
     const backendUrl = `http://127.0.0.1:${backend.address().port}`;
     const frontend = createServer({
         database,
+        captchaStore,
         config: {},
         api: false,
         apiProxyTarget: backendUrl
@@ -488,7 +502,7 @@ test('acepta diploma como documento solicitado y muestra las tarifas y la cuenta
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...validRequest, document: 'Diploma' })
+        body: JSON.stringify(withCaptcha({ ...validRequest, document: 'Diploma' }))
     });
     assert.equal(response.status, 201);
 
@@ -504,7 +518,7 @@ test('rechaza documentos no permitidos (incluidos Paz y Salvo y Constancia de Ma
         const response = await fetch(`${baseUrl}/api/document-requests`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...validRequest, document })
+            body: JSON.stringify(withCaptcha({ ...validRequest, document }))
         });
         assert.equal(response.status, 400, `${document} debe ser rechazado`);
     }
@@ -521,7 +535,7 @@ test('rechaza texto con etiquetas HTML o código JavaScript en los formularios',
         const response = await fetch(`${baseUrl}/api/document-requests`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...validRequest, ...change })
+            body: JSON.stringify(withCaptcha({ ...validRequest, ...change }))
         });
         assert.equal(response.status, 400, `${JSON.stringify(change)} debe ser rechazado`);
     }
@@ -530,6 +544,7 @@ test('rechaza texto con etiquetas HTML o código JavaScript en los formularios',
 test('un administrador puede renombrar álbumes, agregar y eliminar archivos', async () => {
     const adminServer = createServer({
         database,
+        captchaStore,
         config: {},
         adminPassword: 'test-admin-pass',
         sendNotification: async () => false,
@@ -591,6 +606,19 @@ test('un administrador puede renombrar álbumes, agregar y eliminar archivos', a
         });
         assert.equal(removed.status, 200);
         assert.equal((await removed.json()).files.length, 1);
+
+        const publicAlbums = await (await fetch(`${adminBase}/api/gallery/public-albums`)).json();
+        assert.ok(publicAlbums.albums.some(album => album.id === albumId));
+        const publicFile = await fetch(`${adminBase}/api/gallery/public-albums/${albumId}/files/foto1.png`);
+        assert.equal(publicFile.status, 200);
+
+        const deletedAlbum = await fetch(`${adminBase}/api/gallery/albums/${albumId}`, {
+            method: 'DELETE',
+            headers: auth
+        });
+        assert.equal(deletedAlbum.status, 200);
+        const afterDelete = await (await fetch(`${adminBase}/api/gallery/public-albums`)).json();
+        assert.ok(!afterDelete.albums.some(album => album.id === albumId));
     } finally {
         if (albumId) {
             fs.rmSync(path.join(__dirname, '..', 'uploads', albumId), { recursive: true, force: true });
@@ -602,6 +630,7 @@ test('un administrador puede renombrar álbumes, agregar y eliminar archivos', a
 test('un administrador puede editar y eliminar noticias', async () => {
     const adminServer = createServer({
         database,
+        captchaStore,
         config: {},
         adminPassword: 'test-admin-pass',
         sendNotification: async () => false,
@@ -651,6 +680,41 @@ test('un administrador puede editar y eliminar noticias', async () => {
     } finally {
         await new Promise(resolve => adminServer.close(resolve));
     }
+});
+
+test('exige captcha y valida el número de documento', async () => {
+    const captcha = await fetch(`${baseUrl}/api/captcha`);
+    assert.equal(captcha.status, 200);
+    const challenge = await captcha.json();
+    assert.match(challenge.image, /^data:image\/svg\+xml;base64,/);
+
+    const withoutCaptcha = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(validRequest)
+    });
+    assert.equal(withoutCaptcha.status, 400);
+
+    const wrongCaptcha = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...validRequest, captchaToken: challenge.token, captchaAnswer: 'ZZZZ' })
+    });
+    assert.equal(wrongCaptcha.status, 400);
+
+    const badCedula = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, documentType: 'Cédula de Ciudadanía', documentNumber: '1010101019' }))
+    });
+    assert.equal(badCedula.status, 400);
+
+    const goodCedula = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, documentType: 'Cédula de Ciudadanía', documentNumber: '1010101015' }))
+    });
+    assert.equal(goodCedula.status, 201);
 });
 
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
