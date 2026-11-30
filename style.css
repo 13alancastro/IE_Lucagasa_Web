@@ -527,6 +527,7 @@ body{color:#203322}
 .form-step-actions{display:flex;gap:.7rem;justify-content:flex-end;margin-top:1rem}
 .field-error{display:block;min-height:1rem;margin-top:.25rem;color:#b3261e;font-size:.72rem;font-weight:600}
 .request-code{display:inline-block;margin-top:.4rem;padding:.45rem .7rem;border-radius:6px;background:#eef8e9;color:var(--green);font-family:monospace;font-weight:700;word-break:break-all}
+.request-success{display:inline-block;margin-top:.5rem;color:var(--green);font-size:.95rem;font-weight:800}
 
 /* Tarifas y forma de pago */
 .payment-note,.payment-reminder{margin:.2rem 0 1rem;padding:.85rem 1rem;border:1px solid #e3d5a4;border-left:4px solid var(--gold);border-radius:8px;background:#fffdf4}

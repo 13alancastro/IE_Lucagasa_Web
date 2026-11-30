@@ -100,9 +100,13 @@ function validateRequestStep(step) {
             message = 'Este campo es obligatorio.';
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(field.value)) {
             message = 'Escribe un correo electrónico válido.';
-        } else if (field.id === 'request-document-number') {
+        } else if (field.id === 'request-document-number' || field.id === 'request-student-doc-number') {
             if (!documentNumberEsValido(field.value)) {
                 message = 'Escribe entre 6 y 12 dígitos, sin puntos ni espacios.';
+            }
+        } else if (field.id === 'request-school-year') {
+            if (!/^\d{4}$/.test(field.value) || Number(field.value) < 2000 || Number(field.value) > 2100) {
+                message = 'Escribe un año escolar válido (4 dígitos).';
             }
         }
         if (error) error.textContent = message;
@@ -134,10 +138,11 @@ function openModal() {
       <span class="form-progress-step current"></span>
       <span class="form-progress-step"></span>
       <span class="form-progress-step"></span>
+      <span class="form-progress-step"></span>
     </div>
 
     <section class="form-step" data-step="1">
-      <p class="form-step-hint">Paso 1 de 3 · Identificación del solicitante</p>
+      <p class="form-step-hint">Paso 1 de 4 · Identificación del solicitante</p>
       <div class="fr">
         <label for="request-name">Nombre completo del solicitante</label>
         <input id="request-name" name="name" type="text" maxlength="120" placeholder="Ej.: Juan Pérez" autocomplete="name" required />
@@ -163,7 +168,56 @@ function openModal() {
     </section>
 
     <section class="form-step" data-step="2" hidden>
-      <p class="form-step-hint">Paso 2 de 3 · Documento y datos de contacto</p>
+      <p class="form-step-hint">Paso 2 de 4 · Datos del estudiante</p>
+      <div class="fr">
+        <label for="request-student-name">Nombre completo del estudiante</label>
+        <input id="request-student-name" name="studentName" type="text" maxlength="120" placeholder="Ej.: Juan Pérez López" autocomplete="off" required />
+        <span class="field-error" aria-live="polite"></span>
+      </div>
+      <div class="row2">
+        <div class="fr">
+          <label for="request-student-doc-type">Tipo de documento del estudiante</label>
+          <select id="request-student-doc-type" name="studentDocumentType" required>
+            <option value="">Selecciona una opción</option>
+            <option value="Cédula de Ciudadanía">Cédula de Ciudadanía</option>
+            <option value="Tarjeta de Identidad">Tarjeta de Identidad</option>
+            <option value="Registro Civil">Registro Civil</option>
+          </select>
+          <span class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="fr">
+          <label for="request-student-doc-number">Número de documento del estudiante</label>
+          <input id="request-student-doc-number" name="studentDocumentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="Solo números" required />
+          <span class="field-error" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="fr">
+          <label for="request-student-grade">Grado</label>
+          <select id="request-student-grade" name="studentGrade" required>
+            <option value="">Selecciona un grado</option>
+            <option value="Preescolar">Preescolar</option>
+            <option value="1°">1°</option><option value="2°">2°</option><option value="3°">3°</option>
+            <option value="4°">4°</option><option value="5°">5°</option><option value="6°">6°</option>
+            <option value="7°">7°</option><option value="8°">8°</option><option value="9°">9°</option>
+            <option value="10°">10°</option><option value="11°">11°</option>
+          </select>
+          <span class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="fr">
+          <label for="request-school-year">Año escolar</label>
+          <input id="request-school-year" name="schoolYear" type="number" min="2000" max="2100" placeholder="Ej.: 2026" required />
+          <span class="field-error" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="form-step-actions">
+        <button class="btn btn-navy" type="button" data-back="1">← Atrás</button>
+        <button class="btn btn-navy" type="button" data-next="3">Continuar →</button>
+      </div>
+    </section>
+
+    <section class="form-step" data-step="3" hidden>
+      <p class="form-step-hint">Paso 3 de 4 · Documento y datos de contacto</p>
       <div class="fr">
         <label for="request-document">Documento requerido</label>
         <select id="request-document" name="document" required>
@@ -190,13 +244,13 @@ function openModal() {
         <span class="field-error" aria-live="polite"></span>
       </div>
       <div class="form-step-actions">
-        <button class="btn btn-navy" type="button" data-back="1">← Atrás</button>
-        <button class="btn btn-navy" type="button" data-next="3">Continuar →</button>
+        <button class="btn btn-navy" type="button" data-back="2">← Atrás</button>
+        <button class="btn btn-navy" type="button" data-next="4">Continuar →</button>
       </div>
     </section>
 
-    <section class="form-step" data-step="3" hidden>
-      <p class="form-step-hint">Paso 3 de 3 · Autorización y envío · Tiempo estimado de respuesta: 3 días hábiles</p>
+    <section class="form-step" data-step="4" hidden>
+      <p class="form-step-hint">Paso 4 de 4 · Autorización y envío · Tiempo estimado de respuesta: 3 días hábiles</p>
       <div class="payment-reminder">Realiza el pago en ${BANK_DETAILS} y presenta el comprobante en secretaría cuando retires tu documento.</div>
       <div class="fr captcha-block">
         <label for="request-captcha">Verificación de seguridad</label>
@@ -220,7 +274,7 @@ function openModal() {
       </div>
       <p id="request-status" class="request-status" role="status" aria-live="polite"></p>
       <div class="form-step-actions">
-        <button class="btn btn-navy" type="button" data-back="2">← Atrás</button>
+        <button class="btn btn-navy" type="button" data-back="3">← Atrás</button>
         <button class="btn btn-green" id="request-submit" type="submit">Enviar solicitud</button>
       </div>
     </section>
@@ -239,7 +293,7 @@ function openModal() {
         if (back) showRequestStep(form, Number(back.dataset.back));
     });
     form?.addEventListener('input', event => {
-        if (event.target.id === 'request-document-number') {
+        if (event.target.id === 'request-document-number' || event.target.id === 'request-student-doc-number') {
             event.target.value = event.target.value.replace(/\D/g, '').slice(0, 12);
         }
         const error = event.target.parentElement?.querySelector('.field-error');
@@ -275,6 +329,11 @@ async function submitDocumentRequest(event) {
         name: formData.get('name'),
         documentType: formData.get('documentType'),
         documentNumber: formData.get('documentNumber'),
+        studentName: formData.get('studentName'),
+        studentDocumentType: formData.get('studentDocumentType'),
+        studentDocumentNumber: formData.get('studentDocumentNumber'),
+        studentGrade: formData.get('studentGrade'),
+        schoolYear: formData.get('schoolYear'),
         document: formData.get('document'),
         email: formData.get('email'),
         consent: formData.get('consent') === 'on',
@@ -308,9 +367,14 @@ async function submitDocumentRequest(event) {
         badge.className = 'request-code';
         badge.textContent = 'Radicado: ' + codigo;
         status.appendChild(badge);
+        const success = document.createElement('strong');
+        success.className = 'request-success';
+        success.textContent = 'Tu formulario ha sido enviado con éxito';
+        status.appendChild(success);
+        status.appendChild(document.createElement('br'));
         status.appendChild(document.createTextNode(result.emailSent
-            ? ' Notificación enviada al correo de la institución. Tiempo estimado de respuesta: 3 días hábiles.'
-            : ' El aviso por correo no pudo enviarse. Comunícate con secretaría para confirmar su recepción.'));
+            ? 'Notificación enviada al correo de la institución. Tiempo estimado de respuesta: 3 días hábiles.'
+            : 'El aviso por correo no pudo enviarse. Comunícate con secretaría para confirmar su recepción.'));
         form.reset();
         showRequestStep(form, 1);
         const select = form.querySelector('#request-document');

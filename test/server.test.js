@@ -42,6 +42,11 @@ const validRequest = {
     name: '  Ana   Pérez ',
     documentType: 'Cédula de Ciudadanía',
     documentNumber: '12345678',
+    studentName: '  Juan   Pérez López ',
+    studentDocumentType: 'Tarjeta de Identidad',
+    studentDocumentNumber: '123456789',
+    studentGrade: '5°',
+    schoolYear: '2026',
     document: 'Certificado de Estudios',
     email: 'ANA@example.com',
     consent: true,
@@ -74,6 +79,11 @@ test('guarda una solicitud válida y registra el consentimiento aunque SMTP no e
     assert.equal(row.requester_name, 'Ana Pérez');
     assert.equal(row.requester_email, 'ana@example.com');
     assert.equal(row.requester_document_number, '12345678');
+    assert.equal(row.student_name, 'Juan Pérez López');
+    assert.equal(row.student_document_type, 'Tarjeta de Identidad');
+    assert.equal(row.student_document_number, '123456789');
+    assert.equal(row.student_grade, '5°');
+    assert.equal(row.school_year, '2026');
     assert.equal(row.consent_version, '2026-09-29-v1');
     assert.equal(row.notification_status, 'failed');
 });
@@ -715,6 +725,26 @@ test('exige captcha y valida el número de documento', async () => {
         body: JSON.stringify(withCaptcha({ ...validRequest, documentType: 'Cédula de Ciudadanía', documentNumber: '1010101015' }))
     });
     assert.equal(goodCedula.status, 201);
+});
+
+test('valida los datos del estudiante y muestra el mensaje de éxito', async () => {
+    const invalidType = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, studentDocumentType: 'Pasaporte' }))
+    });
+    assert.equal(invalidType.status, 400);
+
+    const invalidYear = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, schoolYear: '20' }))
+    });
+    assert.equal(invalidYear.status, 400);
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /Tu formulario ha sido enviado con éxito/);
+    assert.match(script, /Datos del estudiante|Nombre completo del estudiante/);
 });
 
 test('crea respaldos de la base de datos con VACUUM INTO', () => {

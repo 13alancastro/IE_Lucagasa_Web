@@ -12,6 +12,10 @@ const MAX_BODY_BYTES = 16 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 40 * 1024 * 1024;
 const CONSENT_VERSION = '2026-09-29-v1';
 const REQUEST_TYPES = new Set(['Cédula de Ciudadanía', 'Cédula de Extranjería']);
+const STUDENT_DOCUMENT_TYPES = new Set(['Cédula de Ciudadanía', 'Tarjeta de Identidad', 'Registro Civil']);
+const STUDENT_GRADES = new Set([
+    'Preescolar', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°', '9°', '10°', '11°'
+]);
 const REQUESTED_DOCUMENTS = new Set([
     'Certificado de Estudios',
     'Boletín de Notas',
@@ -84,6 +88,11 @@ function createDatabase(databasePath) {
             requester_document_number TEXT NOT NULL,
             requested_document TEXT NOT NULL,
             requester_email TEXT NOT NULL,
+            student_name TEXT NOT NULL DEFAULT '',
+            student_document_type TEXT NOT NULL DEFAULT '',
+            student_document_number TEXT NOT NULL DEFAULT '',
+            student_grade TEXT NOT NULL DEFAULT '',
+            school_year TEXT NOT NULL DEFAULT '',
             consent_version TEXT NOT NULL,
             consented_at TEXT NOT NULL,
             created_at TEXT NOT NULL,
@@ -109,6 +118,21 @@ function createDatabase(databasePath) {
             created_at TEXT NOT NULL
         ) STRICT;
     `);
+
+    // Migración: agrega las columnas del estudiante a bases de datos ya existentes.
+    const existingColumns = database.prepare('PRAGMA table_info(document_requests)').all().map(row => row.name);
+    const studentColumns = {
+        student_name: "TEXT NOT NULL DEFAULT ''",
+        student_document_type: "TEXT NOT NULL DEFAULT ''",
+        student_document_number: "TEXT NOT NULL DEFAULT ''",
+        student_grade: "TEXT NOT NULL DEFAULT ''",
+        school_year: "TEXT NOT NULL DEFAULT ''"
+    };
+    for (const [name, definition] of Object.entries(studentColumns)) {
+        if (!existingColumns.includes(name)) {
+            database.exec(`ALTER TABLE document_requests ADD COLUMN ${name} ${definition}`);
+        }
+    }
     return database;
 }
 
@@ -139,6 +163,14 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         `Número de documento: ${request.documentNumber}`,
         `Documento solicitado: ${request.document}`,
         `Correo para responder: ${request.email}`,
+        '',
+        'Datos del estudiante:',
+        `Nombre: ${request.studentName}`,
+        `Tipo de documento: ${request.studentDocumentType}`,
+        `Número de documento: ${request.studentDocumentNumber}`,
+        `Grado: ${request.studentGrade}`,
+        `Año escolar: ${request.schoolYear}`,
+        '',
         `Fecha de recepción: ${request.createdAt}`,
         '',
         'Puedes responder directamente a este correo para contactar a la persona solicitante.',
@@ -300,12 +332,19 @@ function normalizeAndValidate(body) {
     const documentNumber = typeof body.documentNumber === 'string' ? body.documentNumber.trim() : '';
     const document = typeof body.document === 'string' ? body.document.trim() : '';
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const hasInvalidControls = [name, documentType, documentNumber, document, email]
-        .some(value => /[\u0000-\u001f\u007f]/.test(value));
+    const studentName = typeof body.studentName === 'string' ? body.studentName.trim().replace(/\s+/g, ' ') : '';
+    const studentDocumentType = typeof body.studentDocumentType === 'string' ? body.studentDocumentType.trim() : '';
+    const studentDocumentNumber = typeof body.studentDocumentNumber === 'string' ? body.studentDocumentNumber.trim() : '';
+    const studentGrade = typeof body.studentGrade === 'string' ? body.studentGrade.trim() : '';
+    const schoolYear = typeof body.schoolYear === 'string' ? body.schoolYear.trim() : '';
+    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear];
+    const hasInvalidControls = allText.some(value => /[\u0000-\u001f\u007f]/.test(value));
 
     for (const [value, field] of [
         [name, 'nombre'], [documentType, 'tipo de documento'], [documentNumber, 'número de documento'],
-        [document, 'documento solicitado'], [email, 'correo electrónico']
+        [document, 'documento solicitado'], [email, 'correo electrónico'],
+        [studentName, 'nombre del estudiante'], [studentDocumentType, 'tipo de documento del estudiante'],
+        [studentDocumentNumber, 'documento del estudiante'], [studentGrade, 'grado'], [schoolYear, 'año escolar']
     ]) {
         assertSafeText(value, field);
     }
@@ -325,11 +364,29 @@ function normalizeAndValidate(body) {
     if (email.length > 254 || !/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(email)) {
         throw httpError(400, 'Escribe un correo electrónico válido.');
     }
+    if (!studentName || studentName.length > 120) {
+        throw httpError(400, 'Revisa el nombre del estudiante.');
+    }
+    if (!STUDENT_DOCUMENT_TYPES.has(studentDocumentType)) {
+        throw httpError(400, 'Selecciona el tipo de documento del estudiante.');
+    }
+    if (!isValidDocumentNumber(studentDocumentNumber)) {
+        throw httpError(400, 'El documento del estudiante debe tener entre 6 y 12 dígitos.');
+    }
+    if (!STUDENT_GRADES.has(studentGrade)) {
+        throw httpError(400, 'Selecciona un grado válido.');
+    }
+    if (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100) {
+        throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
+    }
     if (body.consent !== true) {
         throw httpError(400, 'Debes aceptar el aviso de privacidad para enviar la solicitud.');
     }
 
-    return { name, documentType, documentNumber, document, email };
+    return {
+        name, documentType, documentNumber, document, email,
+        studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear
+    };
 }
 
 function prepareAlbumFiles(files, category) {
@@ -726,12 +783,15 @@ function createServer(options = {}) {
                 database.prepare(`
                     INSERT INTO document_requests (
                         id, requester_name, requester_document_type, requester_document_number,
-                        requested_document, requester_email, consent_version, consented_at,
-                        created_at, notification_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                        requested_document, requester_email, student_name, student_document_type,
+                        student_document_number, student_grade, school_year,
+                        consent_version, consented_at, created_at, notification_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 `).run(
                     id, values.name, values.documentType, values.documentNumber,
-                    values.document, values.email, CONSENT_VERSION, consentedAt, consentedAt
+                    values.document, values.email, values.studentName, values.studentDocumentType,
+                    values.studentDocumentNumber, values.studentGrade, values.schoolYear,
+                    CONSENT_VERSION, consentedAt, consentedAt
                 );
 
                 const emailRequest = { id, ...values, createdAt: consentedAt };
