@@ -235,6 +235,17 @@ function openModal() {
           <span class="field-error" aria-live="polite"></span>
         </div>
       </div>
+      <div class="fr" id="request-bulletin-field" hidden>
+        <label for="request-bulletin-period">Período del boletín</label>
+        <select id="request-bulletin-period" name="bulletinPeriod">
+          <option value="">Selecciona el período</option>
+          <option value="Primer período">Primer período</option>
+          <option value="Segundo período">Segundo período</option>
+          <option value="Tercer período">Tercer período</option>
+          <option value="Cuarto período">Cuarto período</option>
+        </select>
+        <span class="field-error" aria-live="polite"></span>
+      </div>
       <div class="form-step-actions">
         <button class="btn btn-navy" type="button" data-back="1">← Atrás</button>
         <button class="btn btn-navy" type="button" data-next="3">Continuar →</button>
@@ -358,6 +369,7 @@ async function submitDocumentRequest(event) {
         studentDocumentNumber: formData.get('studentDocumentNumber'),
         studentGrade: formData.get('studentGrade'),
         schoolYear: formData.get('schoolYear'),
+        bulletinPeriod: formData.get('bulletinPeriod'),
         document: formData.get('document'),
         email: formData.get('email'),
         paymentReference: formData.get('paymentReference'),
@@ -629,8 +641,11 @@ function configureStudentFields() {
     const yearInput = form.querySelector('#request-school-year');
     const yearLabel = form.querySelector('#request-school-year-label');
     const hint = form.querySelector('#request-student-hint');
+    const bulletinField = form.querySelector('#request-bulletin-field');
+    const bulletinSelect = form.querySelector('#request-bulletin-period');
     if (!documentSelect || !typeSelect || !yearInput) return;
 
+    const isBulletin = documentSelect.value === 'Boletín de Notas';
     const isAcademic = documentSelect.value === 'Certificado Académico';
     const allowed = isAcademic
         ? ['Tarjeta de Identidad', 'Registro Civil']
@@ -656,9 +671,16 @@ function configureStudentFields() {
         yearInput.min = '2000';
         yearInput.max = '2100';
     }
+    if (bulletinField) bulletinField.hidden = !isBulletin;
+    if (bulletinSelect) {
+        bulletinSelect.required = isBulletin;
+        if (!isBulletin) bulletinSelect.value = '';
+    }
     if (hint) hint.textContent = isAcademic
         ? 'Paso 2 de 4 · Datos del estudiante (certificado académico)'
-        : 'Paso 2 de 4 · Datos del estudiante';
+        : isBulletin
+            ? 'Paso 2 de 4 · Datos del estudiante (boletín de notas)'
+            : 'Paso 2 de 4 · Datos del estudiante';
 }
 
 async function refreshDocumentCaptcha() {

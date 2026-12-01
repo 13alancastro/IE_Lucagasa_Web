@@ -14,6 +14,7 @@ const CONSENT_VERSION = '2026-09-29-v1';
 const REQUEST_TYPES = new Set(['Cédula de Ciudadanía', 'Cédula de Extranjería']);
 const STUDENT_DOCUMENT_TYPES = new Set(['Cédula de Ciudadanía', 'Tarjeta de Identidad', 'Registro Civil']);
 const PQRS_TYPES = new Set(['Petición', 'Queja', 'Reclamo', 'Sugerencia']);
+const BOLETIN_PERIODS = new Set(['Primer período', 'Segundo período', 'Tercer período', 'Cuarto período']);
 const STUDENT_GRADES = new Set([
     'Preescolar', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°', '9°', '10°', '11°'
 ]);
@@ -96,6 +97,7 @@ function createDatabase(databasePath) {
             student_document_number TEXT NOT NULL DEFAULT '',
             student_grade TEXT NOT NULL DEFAULT '',
             school_year TEXT NOT NULL DEFAULT '',
+            bulletin_period TEXT NOT NULL DEFAULT '',
             consent_version TEXT NOT NULL,
             consented_at TEXT NOT NULL,
             created_at TEXT NOT NULL,
@@ -149,7 +151,8 @@ function createDatabase(databasePath) {
         student_document_type: "TEXT NOT NULL DEFAULT ''",
         student_document_number: "TEXT NOT NULL DEFAULT ''",
         student_grade: "TEXT NOT NULL DEFAULT ''",
-        school_year: "TEXT NOT NULL DEFAULT ''"
+        school_year: "TEXT NOT NULL DEFAULT ''",
+        bulletin_period: "TEXT NOT NULL DEFAULT ''"
     };
     for (const [name, definition] of Object.entries(studentColumns)) {
         if (!existingColumns.includes(name)) {
@@ -194,6 +197,7 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         `Número de documento: ${request.studentDocumentNumber}`,
         `Grado: ${request.studentGrade}`,
         `Año escolar: ${request.schoolYear}`,
+        `Período del boletín: ${request.bulletinPeriod || 'No aplica'}`,
         '',
         `Fecha de recepción: ${request.createdAt}`,
         '',
@@ -231,6 +235,7 @@ function buildFormSubmitPayload(request) {
         'Número de documento del estudiante': request.studentDocumentNumber,
         Grado: request.studentGrade || 'No aplica',
         'Año escolar': request.schoolYear,
+        'Período del boletín': request.bulletinPeriod || 'No aplica',
         'Fecha de recepción': request.createdAt
     };
 }
@@ -408,14 +413,16 @@ function normalizeAndValidate(body) {
     const studentDocumentNumber = typeof body.studentDocumentNumber === 'string' ? body.studentDocumentNumber.trim() : '';
     const studentGrade = typeof body.studentGrade === 'string' ? body.studentGrade.trim() : '';
     const schoolYear = typeof body.schoolYear === 'string' ? body.schoolYear.trim() : '';
-    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear];
+    const bulletinPeriod = typeof body.bulletinPeriod === 'string' ? body.bulletinPeriod.trim() : '';
+    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear, bulletinPeriod];
     const hasInvalidControls = allText.some(value => /[\u0000-\u001f\u007f]/.test(value));
 
     for (const [value, field] of [
         [name, 'nombre'], [documentType, 'tipo de documento'], [documentNumber, 'número de documento'],
         [document, 'documento solicitado'], [email, 'correo electrónico'],
         [studentName, 'nombre del estudiante'], [studentDocumentType, 'tipo de documento del estudiante'],
-        [studentDocumentNumber, 'documento del estudiante'], [studentGrade, 'grado'], [schoolYear, 'año escolar']
+        [studentDocumentNumber, 'documento del estudiante'], [studentGrade, 'grado'], [schoolYear, 'año escolar'],
+        [bulletinPeriod, 'período del boletín']
     ]) {
         assertSafeText(value, field);
     }
@@ -462,6 +469,9 @@ function normalizeAndValidate(body) {
             throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
         }
     }
+    if (document === 'Boletín de Notas' && !BOLETIN_PERIODS.has(bulletinPeriod)) {
+        throw httpError(400, 'Selecciona el período del boletín que necesitas.');
+    }
     if (body.paymentConfirmed !== true) {
         throw httpError(400, 'Confirma que realizaste el pago antes de enviar la solicitud.');
     }
@@ -474,7 +484,7 @@ function normalizeAndValidate(body) {
     return {
         name, documentType, documentNumber, document, email,
         studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear,
-        paymentReference
+        bulletinPeriod, paymentReference
     };
 }
 
@@ -885,13 +895,13 @@ function createServer(options = {}) {
                     INSERT INTO document_requests (
                         id, requester_name, requester_document_type, requester_document_number,
                         requested_document, requester_email, student_name, student_document_type,
-                        student_document_number, student_grade, school_year,
+                        student_document_number, student_grade, school_year, bulletin_period,
                         consent_version, consented_at, created_at, notification_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 `).run(
                     id, values.name, values.documentType, values.documentNumber,
                     values.document, values.email, values.studentName, values.studentDocumentType,
-                    values.studentDocumentNumber, values.studentGrade, values.schoolYear,
+                    values.studentDocumentNumber, values.studentGrade, values.schoolYear, values.bulletinPeriod,
                     CONSENT_VERSION, consentedAt, consentedAt
                 );
 

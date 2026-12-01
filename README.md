@@ -153,7 +153,7 @@ Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El corr
 El formulario de solicitud tiene **4 pasos**:
 
 1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000) + identificación del solicitante.
-2. **Datos del estudiante**: nombre, tipo y número de documento, grado y año escolar. Si eliges **Certificado Académico**, el tipo de documento se limita a **Tarjeta de Identidad o Registro Civil**, se oculta el grado y el año escolar se vuelve **respuesta abierta** (por ejemplo "2023 - 2024").
+2. **Datos del estudiante**: nombre, tipo y número de documento, grado y año escolar. Si eliges **Certificado Académico**, el tipo de documento se limita a **Tarjeta de Identidad o Registro Civil**, se oculta el grado y el año escolar se vuelve **respuesta abierta** (por ejemplo "2023 - 2024"). Si eliges **Boletín de Notas**, aparece la opción obligatoria de **Período del boletín** (Primer, Segundo, Tercer o Cuarto período).
 3. **Correo donde se envía el documento** + pago: datos de la cuenta Banco Agrario, comprobante opcional y confirmación obligatoria de que se realizó el pago.
 4. **Autorización** con CAPTCHA y consentimiento.
 

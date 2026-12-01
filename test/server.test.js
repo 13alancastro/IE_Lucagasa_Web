@@ -920,6 +920,32 @@ test('registra el formulario de contacto y lo envía por FormSubmit', async () =
     }
 });
 
+test('exige el período cuando se solicita el boletín de notas', async () => {
+    const withoutPeriod = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, document: 'Boletín de Notas' }))
+    });
+    assert.equal(withoutPeriod.status, 400);
+
+    const withPeriod = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Boletín de Notas',
+            bulletinPeriod: 'Tercer período'
+        }))
+    });
+    assert.equal(withPeriod.status, 201);
+    const row = database.prepare('SELECT bulletin_period FROM document_requests WHERE id = ?').get((await withPeriod.json()).id);
+    assert.equal(row.bulletin_period, 'Tercer período');
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /Período del boletín/);
+    assert.match(script, /Cuarto período/);
+});
+
 test('detecta que FormSubmit requiere activación', async () => {
     const fakeFetch = async () => ({
         ok: true,
