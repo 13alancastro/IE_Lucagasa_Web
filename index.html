@@ -26,7 +26,7 @@
     <link rel="alternate icon" type="image/png" href="img/logogalan.png"/>
     <link rel="manifest" href="manifest.webmanifest"/>
 
-    <link rel="stylesheet" href="style.css?v=13"/>
+    <link rel="stylesheet" href="style.css?v=14"/>
 
     <!-- Datos estructurados para Google -->
     <script type="application/ld+json">
@@ -867,14 +867,19 @@
     </section>
     <div style="margin-top:2rem">
       <h3 class="section-title">Envíanos un mensaje</h3>
-      <form class="form-wrap" onsubmit="avisarFormularioSinEnvio(event, 'contacto')">
+      <form class="form-wrap" id="contact-form" onsubmit="submitContact(event)">
         <div class="row2">
           <div class="fr"><label for="contact-name">Nombre completo</label><input id="contact-name" name="name" type="text" placeholder="Tu nombre" autocomplete="name" required /></div>
           <div class="fr"><label for="contact-email">Correo electrónico</label><input id="contact-email" name="email" type="email" placeholder="tucorreo@email.com" autocomplete="email" required /></div>
         </div>
         <div class="fr"><label for="contact-subject">Asunto</label><input id="contact-subject" name="subject" type="text" placeholder="¿En qué te podemos ayudar?" required /></div>
         <div class="fr"><label for="contact-message">Mensaje</label><textarea id="contact-message" name="message" required placeholder="Escribe tu mensaje aquí..."></textarea></div>
-        <button class="btn btn-navy" type="submit">Validar formulario</button>
+        <div class="request-trap" aria-hidden="true">
+          <label for="contact-website">Deja este campo vacío</label>
+          <input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <p id="contact-status" class="request-status" role="status" aria-live="polite"></p>
+        <button class="btn btn-navy" id="contact-submit" type="submit">Enviar mensaje</button>
       </form>
     </div>
   </div>
@@ -903,6 +908,6 @@
   </div>
 </div>
 
-<script src="scripts.js?v=13"></script>
+<script src="scripts.js?v=14"></script>
 </body>
 </html>

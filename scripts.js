@@ -487,6 +487,51 @@ async function submitPQRS(event) {
     }
 }
 
+async function submitContact(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById('contact-status');
+    const button = document.getElementById('contact-submit');
+    const formData = new FormData(form);
+    const payload = {
+        name: formData.get('name'),
+        email: formData.get('email'),
+        subject: formData.get('subject'),
+        message: formData.get('message'),
+        website: formData.get('website')
+    };
+    status.textContent = 'Enviando el mensaje…';
+    status.classList.remove('is-error');
+    button.disabled = true;
+    try {
+        const response = await fetch(API_BASE + '/api/contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudo enviar el mensaje.');
+        if (result.discarded) {
+            status.textContent = 'No se registró el mensaje por un posible envío automático.';
+            return;
+        }
+        status.textContent = '';
+        const badge = document.createElement('span');
+        badge.className = 'request-code';
+        badge.textContent = 'Radicado: ' + String(result.id || '').slice(0, 8).toUpperCase();
+        const success = document.createElement('strong');
+        success.className = 'request-success';
+        success.textContent = 'Tu mensaje ha sido enviado con éxito';
+        status.append(badge, document.createElement('br'), success);
+        form.reset();
+    } catch (error) {
+        status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
+        status.classList.add('is-error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
 function avisarFormularioSinEnvio(event, nombre) {
     event.preventDefault();
     if (nombre === 'PQRS') {

@@ -146,7 +146,7 @@ FORMSUBMIT_EMAIL=ieluiscarlosgalan@sedcasanare.gov.co
 
 > La **primera vez**, FormSubmit responde: *"This form needs Activation. We've sent you an email containing an 'Activate Form' link"*. Debes abrir ese correo en `ieluiscarlosgalan@sedcasanare.gov.co` (revisa también Spam) y hacer clic en **Activate Form**. Hasta entonces, los formularios se guardan en la base de datos pero el correo no se entrega.
 
-Ambos formularios (**Solicitud de documentos** y **PQRS**) usan este mismo envío por FormSubmit.
+Los tres formularios (**Solicitud de documentos**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit y guardan cada envío en la base de datos.
 
 Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El correo incluye radicado, datos del solicitante, datos del estudiante, comprobante de pago y fecha.
 

@@ -872,6 +872,54 @@ test('registra PQRS y envía sus datos por FormSubmit', async () => {
     }
 });
 
+test('registra el formulario de contacto y lo envía por FormSubmit', async () => {
+    let payload = null;
+    const contactServer = createServer({
+        database,
+        captchaStore,
+        config: { formSubmitEmail: 'ieluiscarlosgalan@sedcasanare.gov.co' },
+        sendNotification: async () => false,
+        postFormSubmit: async data => {
+            payload = data;
+            return true;
+        },
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        contactServer.once('error', reject);
+        contactServer.listen(0, '127.0.0.1', resolve);
+    });
+    const contactBase = `http://127.0.0.1:${contactServer.address().port}`;
+    const valid = {
+        name: 'Ana Pérez',
+        email: 'ana@example.com',
+        subject: 'Consulta sobre matrícula',
+        message: 'Quisiera saber los requisitos para la matrícula del próximo año.',
+        website: ''
+    };
+    try {
+        const ok = await fetch(`${contactBase}/api/contact`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(valid)
+        });
+        assert.equal(ok.status, 201);
+        assert.equal((await ok.json()).emailSent, true);
+        assert.ok(payload);
+        assert.equal(payload['Asunto'], 'Consulta sobre matrícula');
+        assert.equal(payload['Correo'], 'ana@example.com');
+
+        const invalid = await fetch(`${contactBase}/api/contact`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...valid, email: 'correo-invalido' })
+        });
+        assert.equal(invalid.status, 400);
+    } finally {
+        await new Promise(resolve => contactServer.close(resolve));
+    }
+});
+
 test('detecta que FormSubmit requiere activación', async () => {
     const fakeFetch = async () => ({
         ok: true,

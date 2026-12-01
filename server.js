@@ -123,6 +123,15 @@ function createDatabase(databasePath) {
             created_at TEXT NOT NULL,
             notification_status TEXT NOT NULL DEFAULT 'pending'
         ) STRICT;
+        CREATE TABLE IF NOT EXISTS contact_messages (
+            id TEXT PRIMARY KEY,
+            sender_name TEXT NOT NULL,
+            sender_email TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            notification_status TEXT NOT NULL DEFAULT 'pending'
+        ) STRICT;
         CREATE TABLE IF NOT EXISTS news (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
@@ -981,6 +990,72 @@ function createServer(options = {}) {
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, {
                     error: error.statusCode ? error.message : 'No se pudo registrar la PQRS. Intenta de nuevo.'
+                });
+            }
+            return;
+        }
+
+        if (serveApi && pathname === '/api/contact') {
+            if (request.method !== 'POST') {
+                response.setHeader('Allow', 'POST');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!isRateLimited(request)) {
+                jsonResponse(response, 429, { error: 'Se recibieron varias solicitudes seguidas. Intenta más tarde.' });
+                return;
+            }
+            try {
+                const body = await readJsonBody(request);
+                if (typeof body?.website === 'string' && body.website.trim()) {
+                    jsonResponse(response, 201, { id: null, emailSent: false, discarded: true });
+                    return;
+                }
+                const fields = {
+                    name: typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '',
+                    email: typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '',
+                    subject: typeof body?.subject === 'string' ? body.subject.trim().slice(0, 140) : '',
+                    message: typeof body?.message === 'string' ? body.message.trim().slice(0, 2000) : ''
+                };
+                for (const [value, field] of Object.entries(fields)) assertSafeText(value, field);
+                if (!fields.name || fields.name.length > 120) throw httpError(400, 'Revisa tu nombre.');
+                if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(fields.email) || fields.email.length > 254) {
+                    throw httpError(400, 'Escribe un correo electrónico válido.');
+                }
+                if (!fields.subject) throw httpError(400, 'Escribe el asunto del mensaje.');
+                if (!fields.message || fields.message.length < 10) throw httpError(400, 'Escribe tu mensaje con más detalle.');
+
+                const id = crypto.randomUUID();
+                const createdAt = new Date().toISOString();
+                database.prepare(`
+                    INSERT INTO contact_messages (
+                        id, sender_name, sender_email, subject, message, created_at, notification_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'pending')
+                `).run(id, fields.name, fields.email, fields.subject, fields.message, createdAt);
+
+                let emailSent = false;
+                if (config.formSubmitEmail) {
+                    try {
+                        emailSent = Boolean(await postFormSubmit({
+                            _subject: `Mensaje de contacto: ${fields.subject}`,
+                            _template: 'table',
+                            Radicado: id,
+                            'Nombre': fields.name,
+                            'Correo': fields.email,
+                            'Asunto': fields.subject,
+                            'Mensaje': fields.message,
+                            'Fecha de recepción': createdAt
+                        }));
+                    } catch (error) {
+                        console.warn('No se pudo enviar el mensaje de contacto por FormSubmit: %s', error.message);
+                    }
+                }
+                database.prepare('UPDATE contact_messages SET notification_status = ? WHERE id = ?')
+                    .run(emailSent ? 'sent' : 'failed', id);
+                jsonResponse(response, 201, { id, emailSent });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, {
+                    error: error.statusCode ? error.message : 'No se pudo enviar el mensaje. Intenta de nuevo.'
                 });
             }
             return;
