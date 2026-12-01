@@ -313,16 +313,22 @@ async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
     if (Date.now() < formSubmitActivationPendingUntil) {
         throw new Error('FormSubmit pendiente de activación.');
     }
-    const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(config.formSubmitEmail)}`;
+    // Envío directo mediante POST a la URL pública de FormSubmit.
+    const endpoint = `https://formsubmit.co/${encodeURIComponent(config.formSubmitEmail)}`;
+    const body = new URLSearchParams();
+    for (const [key, value] of Object.entries(payload || {})) {
+        if (value === undefined || value === null) continue;
+        body.append(key, String(value));
+    }
     const response = await fetchImpl(endpoint, {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
             Accept: 'application/json',
             Origin: 'http://localhost:8080',
             Referer: 'http://localhost:8080/'
         },
-        body: JSON.stringify(payload),
+        body: body.toString(),
         signal: AbortSignal.timeout(8000)
     });
     if (!response.ok) throw new Error(`FormSubmit respondió HTTP ${response.status}`);
