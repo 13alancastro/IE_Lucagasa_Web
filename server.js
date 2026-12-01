@@ -17,6 +17,7 @@ const STUDENT_GRADES = new Set([
     'Preescolar', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°', '9°', '10°', '11°'
 ]);
 const REQUESTED_DOCUMENTS = new Set([
+    'Certificado Académico',
     'Certificado de Estudios',
     'Boletín de Notas',
     'Diploma'
@@ -162,7 +163,8 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         `Tipo de documento de identidad: ${request.documentType}`,
         `Número de documento: ${request.documentNumber}`,
         `Documento solicitado: ${request.document}`,
-        `Correo para responder: ${request.email}`,
+        `Correo para enviar el documento: ${request.email}`,
+        `Comprobante de pago: ${request.paymentReference || 'No indicado'}`,
         '',
         'Datos del estudiante:',
         `Nombre: ${request.studentName}`,
@@ -367,25 +369,43 @@ function normalizeAndValidate(body) {
     if (!studentName || studentName.length > 120) {
         throw httpError(400, 'Revisa el nombre del estudiante.');
     }
-    if (!STUDENT_DOCUMENT_TYPES.has(studentDocumentType)) {
-        throw httpError(400, 'Selecciona el tipo de documento del estudiante.');
+    const isAcademicCertificate = document === 'Certificado Académico';
+    const allowedStudentTypes = isAcademicCertificate
+        ? new Set(['Tarjeta de Identidad', 'Registro Civil'])
+        : STUDENT_DOCUMENT_TYPES;
+    if (!allowedStudentTypes.has(studentDocumentType)) {
+        throw httpError(400, isAcademicCertificate
+            ? 'Para el certificado académico usa tarjeta de identidad o registro civil.'
+            : 'Selecciona el tipo de documento del estudiante.');
     }
     if (!isValidDocumentNumber(studentDocumentNumber)) {
         throw httpError(400, 'El documento del estudiante debe tener entre 6 y 12 dígitos.');
     }
-    if (!STUDENT_GRADES.has(studentGrade)) {
-        throw httpError(400, 'Selecciona un grado válido.');
+    if (isAcademicCertificate) {
+        if (!schoolYear || schoolYear.length > 60) {
+            throw httpError(400, 'Escribe el año escolar del cual necesitas el certificado.');
+        }
+    } else {
+        if (!STUDENT_GRADES.has(studentGrade)) {
+            throw httpError(400, 'Selecciona un grado válido.');
+        }
+        if (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100) {
+            throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
+        }
     }
-    if (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100) {
-        throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
+    if (body.paymentConfirmed !== true) {
+        throw httpError(400, 'Confirma que realizaste el pago antes de enviar la solicitud.');
     }
+    const paymentReference = typeof body.paymentReference === 'string' ? body.paymentReference.trim().slice(0, 80) : '';
+    assertSafeText(paymentReference, 'comprobante de pago');
     if (body.consent !== true) {
         throw httpError(400, 'Debes aceptar el aviso de privacidad para enviar la solicitud.');
     }
 
     return {
         name, documentType, documentNumber, document, email,
-        studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear
+        studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear,
+        paymentReference
     };
 }
 

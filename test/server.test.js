@@ -50,6 +50,7 @@ const validRequest = {
     document: 'Certificado de Estudios',
     email: 'ANA@example.com',
     consent: true,
+    paymentConfirmed: true,
     website: ''
 };
 
@@ -518,7 +519,7 @@ test('acepta diploma como documento solicitado y muestra las tarifas y la cuenta
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /086300028431/);
-    assert.match(script, /Certificado de Estudios: <strong>\$6\.000<\/strong>/);
+    assert.match(script, /Certificado Académico: <strong>\$6\.000<\/strong>/);
     assert.match(script, /Boletín de Notas: <strong>\$6\.000<\/strong>/);
     assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
 });
@@ -745,6 +746,46 @@ test('valida los datos del estudiante y muestra el mensaje de éxito', async () 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /Tu formulario ha sido enviado con éxito/);
     assert.match(script, /Datos del estudiante|Nombre completo del estudiante/);
+});
+
+test('aplica requisitos especiales al certificado académico y exige pago confirmado', async () => {
+    const accepted = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Certificado Académico',
+            studentDocumentType: 'Registro Civil',
+            studentGrade: '',
+            schoolYear: '2023 - 2024',
+            paymentReference: 'COMP-123'
+        }))
+    });
+    assert.equal(accepted.status, 201);
+
+    const wrongStudentType = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Certificado Académico',
+            studentDocumentType: 'Cédula de Ciudadanía',
+            schoolYear: '2023 - 2024'
+        }))
+    });
+    assert.equal(wrongStudentType.status, 400);
+
+    const unpaid = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, paymentConfirmed: false }))
+    });
+    assert.equal(unpaid.status, 400);
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /Certificado Académico/);
+    assert.match(script, /Correo donde deseas recibir el documento/);
+    assert.match(script, /Confirmo que realicé el pago/);
 });
 
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
