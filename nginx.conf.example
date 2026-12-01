@@ -1,7 +1,7 @@
 # Ejemplo de despliegue: nginx sirve el frontend y hace proxy de la API.
 server {
     listen 80;
-    server_name www.lucagasa.edu.co lucagasa.edu.co;
+    server_name lucagasa.edu.co www.lucagasa.edu.co;
 
     # Redirección a HTTPS (descomenta cuando tengas certificado)
     # return 301 https://$host$request_uri;

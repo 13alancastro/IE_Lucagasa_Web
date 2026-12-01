@@ -4,6 +4,18 @@ Sitio web del Instituto Educativo Luis Carlos Galán con registro de solicitudes
 
 El proyecto está dividido en **dos servidores independientes** para aislar la API del sitio público y reducir la superficie de ataques: si un atacante satura el frontend, la API sigue viva (y viceversa).
 
+## ✨ Novedades de esta versión
+
+- **Noticias públicas con imagen**: las noticias publicadas por el administrador ahora se muestran a todos los visitantes (antes solo las veía el admin), con fecha legible e imagen opcional.
+- **Radicado PQRS consultable**: al enviar se muestra el radicado y hay un buscador público de estado (`pendiente` / `en proceso` / `atendido`). El admin puede marcarlo como atendido.
+- **Panel 📥 Solicitudes**: bandeja privada que lista documentos, PQRS, mensajes de contacto y boletines recibidos.
+- **Boletín real**: el botón de demostración se reemplazó por un formulario que envía la solicitud al correo institucional por FormSubmit.
+- **Galería rápida**: las imágenes se sirven como archivos binarios con `ETag` y caché, en vez de base64 dentro de JSON.
+- **Cookies reforzadas**: `HttpOnly`, `SameSite=Strict`, `Path=/api`, `Priority=High` y `Secure` automático en producción (`COOKIE_SECURE=true`).
+- **Backups completos**: además de la base de datos, se copia la carpeta `uploads/`.
+- **Pie de página dinámico**: el año se actualiza solo.
+- **Clave admin cambiada**: la contraseña local ahora es la configurada en `ADMIN_PASSWORD` (ya no es `1234`).
+
 ## 🏗️ Arquitectura
 
 | Servicio | Puerto por defecto | Función |
@@ -11,7 +23,9 @@ El proyecto está dividido en **dos servidores independientes** para aislar la A
 | **API (backend)** | `3000` | Endpoints `/api/*` y `/health`. No sirve archivos estáticos. |
 | **Web (frontend)** | `8080` | HTML, CSS, JS, imágenes y manual. No expone la API. |
 
-El frontend consume la API en `http://127.0.0.1:3000` (constante `API_BASE` en `scripts.js`). En producción, ambos servicios pueden residence en máquinas distintas; solo hay que ajustar `API_BASE` a la URL pública del backend.
+El frontend llama a la API por el mismo origen (`API_BASE = ''`): el servidor de `:8080` reenvía `/api/*` al backend de `:3000`. En producción ambos procesos pueden estar en máquinas distintas; solo hay que ajustar el proxy o desplegarlos bajo un mismo dominio (`lucagasa.edu.co`).
+
+**Dominio previsto:** `https://lucagasa.edu.co` (canonical, Open Graph, sitemap, robots y CORS ya actualizados).
 
 ```
 Navegador ──► :8080 (frontend estático)
@@ -63,6 +77,8 @@ npm start
 | `CORS_ORIGIN` | Origen permitido si web y API están en dominios distintos | — |
 | `BACKUP_INTERVAL_HOURS` | Frecuencia del respaldo automático de la BD (horas) | `24` |
 | `BACKUP_KEEP` | Cantidad de respaldos a conservar | `7` |
+| `FORMSUBMIT_EMAIL` | Correo destino de los formularios vía FormSubmit | — |
+| `COOKIE_SECURE` | Añade `Secure` a la cookie admin (útil con HTTPS) | `true` en producción |
 
 > ⚠️ **Importante:** cambia `ADMIN_PASSWORD` por una contraseña fuerte antes de desplegar. Sin `SMTP_*` configurado, las solicitudes se guardan en la BD pero no se envían correos (el sistema lo advierte al arrancar).
 

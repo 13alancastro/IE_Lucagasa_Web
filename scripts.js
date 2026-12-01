@@ -486,6 +486,8 @@ async function submitPQRS(event) {
         success.className = 'request-success';
         success.textContent = 'Tu solicitud ha sido enviada con éxito';
         status.append(badge, document.createElement('br'), success);
+        const lookupInput = document.getElementById('radicado-input');
+        if (lookupInput) lookupInput.value = result.id || '';
         form.reset();
         document.querySelectorAll('.ptype').forEach(option => {
             option.classList.remove('sel');
@@ -543,6 +545,82 @@ async function submitContact(event) {
         button.disabled = false;
     }
 }
+
+async function submitBoletin(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById('boletin-status');
+    const button = document.getElementById('boletin-submit');
+    const formData = new FormData(form);
+    const payload = {
+        studentName: formData.get('studentName'),
+        studentDocumentType: formData.get('studentDocumentType'),
+        studentDocumentNumber: formData.get('studentDocumentNumber'),
+        grade: formData.get('grade'),
+        schoolYear: formData.get('schoolYear'),
+        period: formData.get('period'),
+        email: formData.get('email'),
+        paymentConfirmed: formData.get('paymentConfirmed') === 'on',
+        website: formData.get('website')
+    };
+    status.textContent = 'Enviando la solicitud…';
+    status.classList.remove('is-error');
+    button.disabled = true;
+    try {
+        const response = await fetch(API_BASE + '/api/boletin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudo enviar la solicitud.');
+        if (result.discarded) {
+            status.textContent = 'No se registró la solicitud por un posible envío automático.';
+            return;
+        }
+        status.textContent = '';
+        const badge = document.createElement('span');
+        badge.className = 'request-code';
+        badge.textContent = 'Radicado: ' + String(result.id || '').slice(0, 8).toUpperCase();
+        const success = document.createElement('strong');
+        success.className = 'request-success';
+        success.textContent = 'Tu solicitud de boletín ha sido enviada con éxito';
+        status.append(badge, document.createElement('br'), success);
+        form.reset();
+    } catch (error) {
+        status.textContent = error.message || 'No se pudo conectar con el servidor.';
+        status.classList.add('is-error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+document.getElementById('boletin-form')?.addEventListener('submit', submitBoletin);
+
+async function consultarRadicado() {
+    const input = document.getElementById('radicado-input');
+    const result = document.getElementById('radicado-result');
+    if (!input || !result) return;
+    const radicado = input.value.trim();
+    if (!radicado) {
+        result.textContent = 'Escribe un número de radicado.';
+        result.classList.add('is-error');
+        return;
+    }
+    result.textContent = 'Consultando…';
+    result.classList.remove('is-error');
+    try {
+        const response = await fetch(`${API_BASE}/api/pqrs/${encodeURIComponent(radicado)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'No se encontró el radicado.');
+        result.textContent = `Radicado ${data.radicado} · ${data.tipo} · Estado: ${data.estado} · Recibido: ${new Date(data.fecha).toLocaleDateString('es-CO')}`;
+    } catch (error) {
+        result.textContent = error.message || 'No se pudo consultar.';
+        result.classList.add('is-error');
+    }
+}
+
+document.getElementById('radicado-search')?.addEventListener('click', consultarRadicado);
 
 function avisarFormularioSinEnvio(event, nombre) {
     event.preventDefault();
@@ -713,6 +791,7 @@ function gallerySetAdminVisible() {
     if (login) login.hidden = galleryAdminSession;
     if (panel) panel.hidden = !galleryAdminSession;
     if (newsAdmin) newsAdmin.hidden = !galleryAdminSession;
+    loadSubmissions();
 }
 
 // La cookie HttpOnly es la única fuente de verdad: se comprueba contra la API.
@@ -1123,21 +1202,19 @@ async function galleryRenderServerAlbum(album, admin = false) {
 
 async function galleryCreateServerMedia(albumId, file, admin = false) {
     const basePath = admin ? '/api/gallery/albums' : '/api/gallery/public-albums';
-    const response = await fetch(`${API_BASE}${basePath}/${encodeURIComponent(albumId)}/files/${encodeURIComponent(file.name)}`, { headers: galleryAuthHeaders(), credentials: 'include' });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) return null;
+    const url = `${API_BASE}${basePath}/${encodeURIComponent(albumId)}/files/${encodeURIComponent(file.name)}`;
     const media = document.createElement('div');
     media.className = 'gallery-media';
-    const type = result.type || 'image/jpeg';
+    const type = file.type || 'image/jpeg';
     if (type.startsWith('image/')) {
         const image = document.createElement('img');
-        image.src = 'data:' + type + ';base64,' + result.base64;
+        image.src = url;
         image.alt = file.name;
         image.loading = 'lazy';
         media.appendChild(image);
     } else if (type.startsWith('video/')) {
         const video = document.createElement('video');
-        video.src = 'data:' + type + ';base64,' + result.base64;
+        video.src = url;
         video.controls = true;
         video.preload = 'metadata';
         video.setAttribute('aria-label', file.name);
@@ -1145,13 +1222,13 @@ async function galleryCreateServerMedia(albumId, file, admin = false) {
     } else {
         const link = document.createElement('a');
         link.className = 'gallery-document-link';
-        link.href = 'data:' + type + ';base64,' + result.base64;
+        link.href = url;
         link.download = file.name;
         link.textContent = '📄 ' + file.name;
         media.appendChild(link);
     }
     const fileInfo = document.createElement('small');
-    fileInfo.textContent = galleryFormatSize(result.size);
+    fileInfo.textContent = galleryFormatSize(file.size || 0);
     media.appendChild(fileInfo);
     if (admin) {
         const remove = document.createElement('button');
@@ -1245,7 +1322,19 @@ function createNewsElement(item) {
     const tag = document.createElement('span');
     tag.className = 'ntag';
     tag.textContent = item.category || 'Noticia';
+    const fullDate = document.createElement('small');
+    fullDate.className = 'news-full-date';
+    fullDate.textContent = new Date(item.date || item.createdAt).toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
     nc.appendChild(title);
+    nc.appendChild(fullDate);
+    if (item.imageUrl) {
+        const image = document.createElement('img');
+        image.className = 'news-image';
+        image.src = item.imageUrl;
+        image.alt = item.title;
+        image.loading = 'lazy';
+        nc.appendChild(image);
+    }
     nc.appendChild(summary);
     nc.appendChild(tag);
 
@@ -1273,6 +1362,7 @@ function createNewsElement(item) {
                 if (!response.ok) throw new Error(result.error || 'No se pudo eliminar la noticia.');
                 mostrarToast('Noticia eliminada.');
                 await refreshNews();
+                await loadPublicNews();
             } catch (error) {
                 mostrarToast(error.message || 'No se pudo eliminar la noticia.');
             }
@@ -1295,6 +1385,8 @@ async function editNews(item) {
     if (category === null) return;
     const summary = window.prompt('Resumen:', item.summary);
     if (summary === null) return;
+    const imageUrl = window.prompt('URL de la imagen (vacío para quitarla):', item.imageUrl || '');
+    if (imageUrl === null) return;
     if (!title.trim() || !date.trim() || !summary.trim()) {
         mostrarToast('Completa todos los campos de la noticia.');
         return;
@@ -1304,14 +1396,94 @@ async function editNews(item) {
             method: 'PATCH',
             headers: galleryAuthHeaders(),
             credentials: 'include',
-            body: JSON.stringify({ title: title.trim(), date: date.trim(), category: category.trim(), summary: summary.trim() })
+            body: JSON.stringify({ title: title.trim(), date: date.trim(), category: category.trim(), summary: summary.trim(), imageUrl: imageUrl.trim() })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'No se pudo actualizar la noticia.');
         mostrarToast('Noticia actualizada.');
         await refreshNews();
+        await loadPublicNews();
     } catch (error) {
         mostrarToast(error.message || 'No se pudo actualizar la noticia.');
+    }
+}
+
+async function loadSubmissions() {
+    const list = document.getElementById('submissions-list');
+    const login = document.getElementById('submissions-login');
+    if (!list || !login) return;
+    login.hidden = galleryAdminSession;
+    list.hidden = !galleryAdminSession;
+    if (!galleryAdminSession) return;
+    try {
+        const response = await fetch(API_BASE + '/api/submissions', { credentials: 'include' });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) return;
+        list.replaceChildren();
+        const groups = [
+            ['Documentos', result.requests || [], item => `${item.requester_name} · ${item.requested_document} · ${item.requester_email}`],
+            ['PQRS', result.pqrs || [], item => `${item.request_type} · ${item.requester_name} · Estado: ${item.status}`],
+            ['Mensajes de contacto', result.messages || [], item => `${item.sender_name} · ${item.subject} · ${item.sender_email}`],
+            ['Boletines', result.boletines || [], item => `${item.student_name} · ${item.period} · ${item.school_year}`]
+        ];
+        for (const [title, items, describe] of groups) {
+            const section = document.createElement('section');
+            section.className = 'submission-group';
+            const heading = document.createElement('h4');
+            heading.textContent = `${title} (${items.length})`;
+            section.appendChild(heading);
+            if (items.length === 0) {
+                const empty = document.createElement('p');
+                empty.textContent = 'Sin registros.';
+                section.appendChild(empty);
+            }
+            for (const item of items) {
+                const card = document.createElement('div');
+                card.className = 'submission-card';
+                const info = document.createElement('p');
+                info.textContent = describe(item) + ' · ' + new Date(item.created_at).toLocaleDateString('es-CO');
+                card.appendChild(info);
+                if (title === 'PQRS') {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'btn btn-navy news-action';
+                    button.textContent = 'Marcar atendido';
+                    button.addEventListener('click', async () => {
+                        const res = await fetch(`${API_BASE}/api/pqrs/${encodeURIComponent(item.id)}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            credentials: 'include',
+                            body: JSON.stringify({ status: 'atendido' })
+                        });
+                        if (res.ok) {
+                            mostrarToast('PQRS marcada como atendida.');
+                            loadSubmissions();
+                        }
+                    });
+                    card.appendChild(button);
+                }
+                section.appendChild(card);
+            }
+            list.appendChild(section);
+        }
+    } catch (error) {
+        console.warn('No se pudieron cargar las solicitudes.', error);
+    }
+}
+
+async function loadPublicNews() {
+    const container = document.getElementById('news-public');
+    if (!container) return;
+    try {
+        const response = await fetch(API_BASE + '/api/public/news');
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) return;
+        container.replaceChildren();
+        const list = result.news || [];
+        for (const item of list) container.appendChild(createNewsElement(item));
+        filterNews();
+    } catch (error) {
+        container.replaceChildren();
     }
 }
 
@@ -1340,6 +1512,7 @@ async function publishNews(event) {
     const date = document.getElementById('news-date').value;
     const category = document.getElementById('news-category').value;
     const summary = document.getElementById('news-summary').value.trim();
+    const imageUrl = document.getElementById('news-image').value.trim();
     if (!galleryAdminSession) {
         mostrarToast('Ingresa con la contraseña de administrador para publicar noticias.');
         return;
@@ -1353,7 +1526,7 @@ async function publishNews(event) {
             method: 'POST',
             headers: galleryAuthHeaders(),
             credentials: 'include',
-            body: JSON.stringify({ title, date, category, summary })
+            body: JSON.stringify({ title, date, category, summary, imageUrl })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -1366,6 +1539,7 @@ async function publishNews(event) {
         }
         form.reset();
         await refreshNews();
+        await loadPublicNews();
     } catch (error) {
         mostrarToast(error.message || 'No se pudo publicar la noticia.');
     }
@@ -1535,4 +1709,9 @@ function filterNews() {
 
 document.getElementById('news-search-input')?.addEventListener('input', filterNews);
 
-window.addEventListener('DOMContentLoaded', initializeGallery);
+document.getElementById('footer-year').textContent = String(new Date().getFullYear());
+
+window.addEventListener('DOMContentLoaded', () => {
+    initializeGallery();
+    loadPublicNews();
+});

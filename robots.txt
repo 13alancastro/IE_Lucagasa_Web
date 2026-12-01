@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.lucagasa.edu.co/sitemap.xml
+Sitemap: https://lucagasa.edu.co/sitemap.xml

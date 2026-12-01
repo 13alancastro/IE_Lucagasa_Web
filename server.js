@@ -75,7 +75,8 @@ function readConfig(env = process.env) {
         smtpPassword: env.SMTP_PASS || '',
         mailFrom: (env.MAIL_FROM || env.SMTP_USER || '').trim(),
         corsOrigins: (env.CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean),
-        formSubmitEmail: (env.FORMSUBMIT_EMAIL || '').trim()
+        formSubmitEmail: (env.FORMSUBMIT_EMAIL || '').trim(),
+        cookieSecure: String(env.COOKIE_SECURE || (env.NODE_ENV === 'production' ? 'true' : 'false')).toLowerCase() === 'true'
     };
 }
 
@@ -123,7 +124,8 @@ function createDatabase(databasePath) {
             relationship TEXT NOT NULL,
             description TEXT NOT NULL,
             created_at TEXT NOT NULL,
-            notification_status TEXT NOT NULL DEFAULT 'pending'
+            notification_status TEXT NOT NULL DEFAULT 'pending',
+            status TEXT NOT NULL DEFAULT 'pendiente'
         ) STRICT;
         CREATE TABLE IF NOT EXISTS contact_messages (
             id TEXT PRIMARY KEY,
@@ -134,12 +136,25 @@ function createDatabase(databasePath) {
             created_at TEXT NOT NULL,
             notification_status TEXT NOT NULL DEFAULT 'pending'
         ) STRICT;
+        CREATE TABLE IF NOT EXISTS boletin_requests (
+            id TEXT PRIMARY KEY,
+            student_name TEXT NOT NULL,
+            student_document_type TEXT NOT NULL,
+            student_document_number TEXT NOT NULL,
+            grade TEXT NOT NULL,
+            school_year TEXT NOT NULL,
+            period TEXT NOT NULL,
+            email TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            notification_status TEXT NOT NULL DEFAULT 'pending'
+        ) STRICT;
         CREATE TABLE IF NOT EXISTS news (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
             date TEXT NOT NULL,
             category TEXT NOT NULL,
             summary TEXT NOT NULL,
+            image_url TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         ) STRICT;
     `);
@@ -158,6 +173,14 @@ function createDatabase(databasePath) {
         if (!existingColumns.includes(name)) {
             database.exec(`ALTER TABLE document_requests ADD COLUMN ${name} ${definition}`);
         }
+    }
+    const newsColumns = database.prepare('PRAGMA table_info(news)').all().map(row => row.name);
+    if (!newsColumns.includes('image_url')) {
+        database.exec("ALTER TABLE news ADD COLUMN image_url TEXT NOT NULL DEFAULT ''");
+    }
+    const pqrsColumns = database.prepare('PRAGMA table_info(pqrs_requests)').all().map(row => row.name);
+    if (!pqrsColumns.includes('status')) {
+        database.exec("ALTER TABLE pqrs_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'pendiente'");
     }
     return database;
 }
@@ -552,7 +575,7 @@ function albumFileFullPath(entry) {
     return filePath;
 }
 
-function sendGalleryFile(database, albumId, fileName, response) {
+function sendGalleryFile(database, albumId, fileName, response, request) {
     const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId);
     if (!album) {
         jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
@@ -566,8 +589,25 @@ function sendGalleryFile(database, albumId, fileName, response) {
         return;
     }
     try {
-        const buffer = fs.readFileSync(filePath);
-        jsonResponse(response, 200, { name: fileEntry.name, type: fileEntry.type, size: buffer.length, base64: buffer.toString('base64') });
+        const stat = fs.statSync(filePath);
+        const etag = '"' + crypto.createHash('sha256')
+            .update(`${fileEntry.path}:${stat.size}:${stat.mtimeMs}`).digest('hex').slice(0, 16) + '"';
+        if (request && request.headers['if-none-match'] === etag) {
+            response.writeHead(304);
+            response.end();
+            return;
+        }
+        response.writeHead(200, {
+            'Content-Type': fileEntry.type || 'application/octet-stream',
+            'Content-Length': stat.size,
+            'Cache-Control': 'private, max-age=3600',
+            ETag: etag
+        });
+        if (request && request.method === 'HEAD') {
+            response.end();
+            return;
+        }
+        fs.createReadStream(filePath).pipe(response);
     } catch {
         jsonResponse(response, 404, { error: 'No encontrado.' });
     }
@@ -578,6 +618,10 @@ function validateNewsBody(body) {
     const date = typeof body?.date === 'string' ? body.date.trim() : '';
     const category = typeof body?.category === 'string' ? body.category.trim().slice(0, 60) : '';
     const summary = typeof body?.summary === 'string' ? body.summary.trim().slice(0, 600) : '';
+    const imageUrl = typeof body?.imageUrl === 'string' ? body.imageUrl.trim().slice(0, 500) : '';
+    if (imageUrl && !/^https?:\/\/[^\s<>]+$/i.test(imageUrl)) {
+        throw httpError(400, 'La imagen debe ser una URL http:// o https://.');
+    }
     assertSafeText(title, 'título de la noticia');
     assertSafeText(category, 'categoría de la noticia');
     assertSafeText(summary, 'resumen de la noticia');
@@ -585,7 +629,7 @@ function validateNewsBody(body) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
         throw httpError(400, 'La fecha de la noticia no es válida.');
     }
-    return { title, date, category, summary };
+    return { title, date, category, summary, imageUrl };
 }
 
 function backupDatabase(database, databasePath) {
@@ -596,12 +640,22 @@ function backupDatabase(database, databasePath) {
     const target = path.join(backupDir, fileName).replace(/\\/g, '/').replace(/'/g, "''");
     database.exec(`VACUUM INTO '${target}'`);
 
+    // Copia también los archivos subidos (galería).
+    const uploadsSource = path.join(PROJECT_ROOT, 'uploads');
+    if (fs.existsSync(uploadsSource)) {
+        const uploadsBackup = path.join(backupDir, `uploads-${stamp}`);
+        fs.cpSync(uploadsSource, uploadsBackup, { recursive: true });
+    }
+
     const keep = Math.max(1, Number(process.env.BACKUP_KEEP || 7));
     const existing = fs.readdirSync(backupDir)
         .filter(name => /^document-requests-.*\.sqlite$/.test(name))
         .sort();
     while (existing.length > keep) {
-        fs.unlinkSync(path.join(backupDir, existing.shift()));
+        const oldName = existing.shift();
+        fs.unlinkSync(path.join(backupDir, oldName));
+        const matchingUploads = path.join(backupDir, oldName.replace(/^document-requests-/, 'uploads-').replace(/\.sqlite$/, ''));
+        if (fs.existsSync(matchingUploads)) fs.rmSync(matchingUploads, { recursive: true, force: true });
     }
     return fileName;
 }
@@ -774,6 +828,12 @@ function createServer(options = {}) {
     const isCaptchaRateLimited = createRateLimiter({ maxRequests: 30, windowMs: 15 * 60 * 1000 });
     const isLoginRateLimited = createRateLimiter({ maxRequests: 3, windowMs: 15 * 60 * 1000 });
 
+    function adminCookieAttributes(maxAge) {
+        const attributes = ['HttpOnly', 'SameSite=Strict', 'Path=/api', `Max-Age=${maxAge}`, 'Priority=High'];
+        if (config.cookieSecure) attributes.push('Secure');
+        return attributes.join('; ');
+    }
+
     function issueAdminToken() {
         const token = crypto.randomUUID();
         adminSessions.set(token, { expiresAt: Date.now() + GALLERY_TOKEN_TTL_MS });
@@ -940,6 +1000,77 @@ function createServer(options = {}) {
             return;
         }
 
+        if (serveApi && pathname === '/api/boletin') {
+            if (request.method !== 'POST') {
+                response.setHeader('Allow', 'POST');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!isRateLimited(request)) {
+                jsonResponse(response, 429, { error: 'Se recibieron varias solicitudes seguidas. Intenta más tarde.' });
+                return;
+            }
+            try {
+                const body = await readJsonBody(request);
+                if (typeof body?.website === 'string' && body.website.trim()) {
+                    jsonResponse(response, 201, { id: null, emailSent: false, discarded: true });
+                    return;
+                }
+                const fields = {
+                    studentName: typeof body?.studentName === 'string' ? body.studentName.trim().replace(/\s+/g, ' ') : '',
+                    studentDocumentType: typeof body?.studentDocumentType === 'string' ? body.studentDocumentType.trim() : '',
+                    studentDocumentNumber: typeof body?.studentDocumentNumber === 'string' ? body.studentDocumentNumber.trim() : '',
+                    grade: typeof body?.grade === 'string' ? body.grade.trim() : '',
+                    schoolYear: typeof body?.schoolYear === 'string' ? body.schoolYear.trim() : '',
+                    period: typeof body?.period === 'string' ? body.period.trim() : '',
+                    email: typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+                };
+                for (const [field, value] of Object.entries(fields)) assertSafeText(value, field);
+                if (!fields.studentName || fields.studentName.length > 120) throw httpError(400, 'Revisa el nombre del estudiante.');
+                if (!STUDENT_DOCUMENT_TYPES.has(fields.studentDocumentType)) throw httpError(400, 'Tipo de documento no válido.');
+                if (!isValidDocumentNumber(fields.studentDocumentNumber)) throw httpError(400, 'Documento no válido.');
+                if (!STUDENT_GRADES.has(fields.grade)) throw httpError(400, 'Selecciona un grado válido.');
+                if (!/^\d{4}$/.test(fields.schoolYear) || Number(fields.schoolYear) < 2000 || Number(fields.schoolYear) > 2100) throw httpError(400, 'Año escolar no válido.');
+                if (!BOLETIN_PERIODS.has(fields.period) && fields.period !== 'Informe final') throw httpError(400, 'Selecciona un período válido.');
+                if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(fields.email) || fields.email.length > 254) throw httpError(400, 'Correo no válido.');
+                if (body.paymentConfirmed !== true) throw httpError(400, 'Confirma que realizaste el pago.');
+
+                const id = crypto.randomUUID();
+                const createdAt = new Date().toISOString();
+                database.prepare(`
+                    INSERT INTO boletin_requests (
+                        id, student_name, student_document_type, student_document_number,
+                        grade, school_year, period, email, created_at, notification_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                `).run(id, fields.studentName, fields.studentDocumentType, fields.studentDocumentNumber, fields.grade, fields.schoolYear, fields.period, fields.email, createdAt);
+
+                let emailSent = false;
+                if (config.formSubmitEmail) {
+                    try {
+                        emailSent = Boolean(await postFormSubmit({
+                            _subject: `Solicitud de boletín ${id}`,
+                            _template: 'table',
+                            Radicado: id,
+                            'Nombre del estudiante': fields.studentName,
+                            'Documento del estudiante': `${fields.studentDocumentType} ${fields.studentDocumentNumber}`,
+                            Grado: fields.grade,
+                            'Año escolar': fields.schoolYear,
+                            Período: fields.period,
+                            'Correo para envío': fields.email,
+                            'Fecha de recepción': createdAt
+                        }));
+                    } catch (error) {
+                        console.warn('No se pudo enviar la solicitud de boletín: %s', error.message);
+                    }
+                }
+                database.prepare('UPDATE boletin_requests SET notification_status = ? WHERE id = ?').run(emailSent ? 'sent' : 'failed', id);
+                jsonResponse(response, 201, { id, emailSent });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo solicitar el boletín.' });
+            }
+            return;
+        }
+
         if (serveApi && pathname === '/api/pqrs') {
             if (request.method !== 'POST') {
                 response.setHeader('Allow', 'POST');
@@ -1012,6 +1143,49 @@ function createServer(options = {}) {
                     error: error.statusCode ? error.message : 'No se pudo registrar la PQRS. Intenta de nuevo.'
                 });
             }
+            return;
+        }
+
+        const pqrsItemMatch = serveApi && pathname.match(/^\/api\/pqrs\/([^/]+)$/);
+        if (pqrsItemMatch) {
+            const pqrsId = pqrsItemMatch[1];
+            if (request.method === 'GET') {
+                const row = database.prepare('SELECT id, request_type, status, created_at FROM pqrs_requests WHERE id = ?').get(pqrsId);
+                if (!row) {
+                    jsonResponse(response, 404, { error: 'No se encontró el radicado.' });
+                    return;
+                }
+                jsonResponse(response, 200, {
+                    radicado: row.id,
+                    tipo: row.request_type,
+                    estado: row.status,
+                    fecha: row.created_at
+                });
+                return;
+            }
+            if (request.method === 'PATCH') {
+                if (!consumeAdminToken(request)) {
+                    jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                    return;
+                }
+                try {
+                    const body = await readJsonBody(request);
+                    const allowedStatuses = new Set(['pendiente', 'en proceso', 'atendido']);
+                    const status = typeof body?.status === 'string' ? body.status.trim() : '';
+                    if (!allowedStatuses.has(status)) throw httpError(400, 'Estado no válido.');
+                    const result = database.prepare('UPDATE pqrs_requests SET status = ? WHERE id = ?').run(status, pqrsId);
+                    if (result.changes === 0) {
+                        jsonResponse(response, 404, { error: 'No se encontró el radicado.' });
+                        return;
+                    }
+                    jsonResponse(response, 200, { radicado: pqrsId, estado: status });
+                } catch (error) {
+                    jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo actualizar.' });
+                }
+                return;
+            }
+            response.setHeader('Allow', 'GET, PATCH');
+            jsonResponse(response, 405, { error: 'Método no permitido.' });
             return;
         }
 
@@ -1105,12 +1279,12 @@ function createServer(options = {}) {
 
         const publicFileMatch = serveApi && pathname.match(/^\/api\/gallery\/public-albums\/([^/]+)\/files\/([^/]+)$/);
         if (publicFileMatch) {
-            if (request.method !== 'GET') {
-                response.setHeader('Allow', 'GET');
+            if (!['GET', 'HEAD'].includes(request.method)) {
+                response.setHeader('Allow', 'GET, HEAD');
                 jsonResponse(response, 405, { error: 'Método no permitido.' });
                 return;
             }
-            sendGalleryFile(database, publicFileMatch[1], publicFileMatch[2], response);
+            sendGalleryFile(database, publicFileMatch[1], publicFileMatch[2], response, request);
             return;
         }
 
@@ -1131,7 +1305,7 @@ function createServer(options = {}) {
                     return;
                 }
                 const token = issueAdminToken();
-                response.setHeader('Set-Cookie', `admin_token=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${Math.floor(GALLERY_TOKEN_TTL_MS / 1000)};`);
+                response.setHeader('Set-Cookie', `admin_token=${token}; ${adminCookieAttributes(Math.floor(GALLERY_TOKEN_TTL_MS / 1000))};`);
                 jsonResponse(response, 200, { token, expiresIn: GALLERY_TOKEN_TTL_MS / 1000 });
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, {
@@ -1287,8 +1461,8 @@ function createServer(options = {}) {
 
         const galleryFileMatch = serveApi && pathname.match(/^\/api\/gallery\/albums\/([^/]+)\/files\/([^/]+)$/);
         if (galleryFileMatch) {
-            if (!['GET', 'DELETE'].includes(request.method)) {
-                response.setHeader('Allow', 'GET, DELETE');
+            if (!['GET', 'HEAD', 'DELETE'].includes(request.method)) {
+                response.setHeader('Allow', 'GET, HEAD, DELETE');
                 jsonResponse(response, 405, { error: 'Método no permitido.' });
                 return;
             }
@@ -1330,8 +1504,7 @@ function createServer(options = {}) {
                 return;
             }
             try {
-                const buffer = fs.readFileSync(filePath);
-                jsonResponse(response, 200, { name: fileEntry.name, type: fileEntry.type, size: buffer.length, base64: buffer.toString('base64') });
+                sendGalleryFile(database, albumId, fileName, response, request);
             } catch {
                 jsonResponse(response, 404, { error: 'No encontrado.' });
             }
@@ -1346,7 +1519,7 @@ function createServer(options = {}) {
             }
             const logoutToken = consumeAdminToken(request);
             if (logoutToken) adminSessions.delete(logoutToken);
-            response.setHeader('Set-Cookie', 'admin_token=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0;');
+            response.setHeader('Set-Cookie', `admin_token=; ${adminCookieAttributes(0)};`);
             jsonResponse(response, 200, { ok: true });
             return;
         }
@@ -1376,12 +1549,42 @@ function createServer(options = {}) {
             try {
                 const values = validateNewsBody(await readJsonBody(request));
                 database.prepare(`
-                    UPDATE news SET title = ?, date = ?, category = ?, summary = ? WHERE id = ?
-                `).run(values.title, values.date, values.category, values.summary, newsId);
+                    UPDATE news SET title = ?, date = ?, category = ?, summary = ?, image_url = ? WHERE id = ?
+                `).run(values.title, values.date, values.category, values.summary, values.imageUrl, newsId);
                 jsonResponse(response, 200, { news: { ...existing, ...values } });
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo actualizar la noticia.' });
             }
+            return;
+        }
+
+        if (serveApi && pathname === '/api/submissions') {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!consumeAdminToken(request)) {
+                jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                return;
+            }
+            jsonResponse(response, 200, {
+                requests: database.prepare('SELECT * FROM document_requests ORDER BY created_at DESC LIMIT 200').all(),
+                pqrs: database.prepare('SELECT * FROM pqrs_requests ORDER BY created_at DESC LIMIT 200').all(),
+                messages: database.prepare('SELECT * FROM contact_messages ORDER BY created_at DESC LIMIT 200').all(),
+                boletines: database.prepare('SELECT * FROM boletin_requests ORDER BY created_at DESC LIMIT 200').all()
+            });
+            return;
+        }
+
+        if (serveApi && pathname === '/api/public/news') {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            const rows = database.prepare('SELECT * FROM news ORDER BY date DESC, created_at DESC').all();
+            jsonResponse(response, 200, { news: rows });
             return;
         }
 
@@ -1394,14 +1597,14 @@ function createServer(options = {}) {
                 }
                 try {
                     const body = await readJsonBody(request);
-                    const { title, date, category, summary } = validateNewsBody(body);
+                    const { title, date, category, summary, imageUrl } = validateNewsBody(body);
                     const createdAt = new Date().toISOString();
                     const newsId = crypto.randomUUID();
                     database.prepare(`
-                        INSERT INTO news (id, title, date, category, summary, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    `).run(newsId, title, date, category, summary, createdAt);
-                    jsonResponse(response, 201, { news: { id: newsId, title, date, category, summary, createdAt } });
+                        INSERT INTO news (id, title, date, category, summary, image_url, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    `).run(newsId, title, date, category, summary, imageUrl, createdAt);
+                    jsonResponse(response, 201, { news: { id: newsId, title, date, category, summary, imageUrl, createdAt } });
                     return;
                 } catch (error) {
                     jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo publicar la noticia.' });

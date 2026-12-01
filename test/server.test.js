@@ -988,6 +988,101 @@ test('detecta que FormSubmit requiere activación', async () => {
     );
 });
 
+test('publica noticias con imagen y consulta del radicado PQRS', async () => {
+    const publicNews = await fetch(`${baseUrl}/api/public/news`);
+    assert.equal(publicNews.status, 200);
+    assert.ok(Array.isArray((await publicNews.json()).news));
+
+    const pqrs = await fetch(`${baseUrl}/api/pqrs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(validPqrs)
+    });
+    assert.equal(pqrs.status, 201);
+    const radicado = (await pqrs.json()).id;
+
+    const lookup = await (await fetch(`${baseUrl}/api/pqrs/${radicado}`)).json();
+    assert.equal(lookup.radicado, radicado);
+    assert.equal(lookup.estado, 'pendiente');
+    const notFound = await fetch(`${baseUrl}/api/pqrs/radicado-inexistente`);
+    assert.equal(notFound.status, 404);
+});
+
+test('sirve archivos de galería en binario con ETag', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+    const adminServer = createServer({
+        database, captchaStore, config: {}, adminPassword: 'test-admin-pass',
+        sendNotification: async () => false, rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        adminServer.once('error', reject);
+        adminServer.listen(0, '127.0.0.1', resolve);
+    });
+    const base = `http://127.0.0.1:${adminServer.address().port}`;
+    let albumId = null;
+    try {
+        const login = await fetch(`${base}/api/gallery/auth`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        const token = (await login.json()).token;
+        const created = await fetch(`${base}/api/gallery/albums`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ album: { title: 'Binario', teacher: 'Ana', category: 'fotos' }, files: [{ name: 'pixel.png', type: 'image/png', base64: png }] })
+        });
+        assert.equal(created.status, 201);
+        albumId = (await created.json()).album.id;
+        const file = await fetch(`${base}/api/gallery/public-albums/${albumId}/files/pixel.png`);
+        assert.equal(file.status, 200);
+        assert.equal(file.headers.get('content-type'), 'image/png');
+        assert.ok(file.headers.get('etag'));
+        const buffer = Buffer.from(await file.arrayBuffer());
+        assert.ok(buffer.length > 0);
+    } finally {
+        if (albumId) fs.rmSync(path.join(__dirname, '..', 'uploads', albumId), { recursive: true, force: true });
+        await new Promise(resolve => adminServer.close(resolve));
+    }
+});
+
+test('registra boletines y protege la bandeja de solicitudes', async () => {
+    const boletin = await fetch(`${baseUrl}/api/boletin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            studentName: 'Juan Pérez', studentDocumentType: 'Tarjeta de Identidad',
+            studentDocumentNumber: '123456789', grade: '5°', schoolYear: '2026',
+            period: 'Segundo período', email: 'ana@example.com', paymentConfirmed: true, website: ''
+        })
+    });
+    assert.equal(boletin.status, 201);
+
+    const unauthorized = await fetch(`${baseUrl}/api/submissions`);
+    assert.equal(unauthorized.status, 401);
+});
+
+test('marca la cookie como Secure cuando se configura', async () => {
+    const secureServer = createServer({
+        database, captchaStore, config: { cookieSecure: true },
+        adminPassword: 'test-admin-pass', sendNotification: async () => false,
+        rateLimit: { maxRequests: 50, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        secureServer.once('error', reject);
+        secureServer.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+        const response = await fetch(`http://127.0.0.1:${secureServer.address().port}/api/gallery/auth`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        assert.match(response.headers.get('set-cookie') || '', /Secure/);
+        assert.match(response.headers.get('set-cookie') || '', /Priority=High/);
+    } finally {
+        await new Promise(resolve => secureServer.close(resolve));
+    }
+});
+
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
     const name = backupDatabase(database, databasePath);
     const backupPath = path.join(path.dirname(databasePath), 'backups', name);

@@ -9,7 +9,7 @@
     <meta name="keywords" content="IE Luis Carlos Galán, Orocué, Casanare, institución educativa, documentos escolares, noticias"/>
     <meta name="author" content="Institución Educativa Luis Carlos Galán Sarmiento"/>
     <meta name="theme-color" content="#0d2240"/>
-    <link rel="canonical" href="https://www.lucagasa.edu.co/"/>
+    <link rel="canonical" href="https://lucagasa.edu.co/"/>
 
     <!-- Redes sociales -->
     <meta property="og:type" content="website"/>
@@ -17,8 +17,8 @@
     <meta property="og:locale" content="es_CO"/>
     <meta property="og:title" content="Institución Educativa Luis Carlos Galán Sarmiento"/>
     <meta property="og:description" content="Educación integral en Orocué, Casanare. Historia, noticias, galería y solicitud de documentos en línea."/>
-    <meta property="og:url" content="https://www.lucagasa.edu.co/"/>
-    <meta property="og:image" content="https://www.lucagasa.edu.co/img/logogalan.png"/>
+    <meta property="og:url" content="https://lucagasa.edu.co/"/>
+    <meta property="og:image" content="https://lucagasa.edu.co/img/logogalan.png"/>
     <meta name="twitter:card" content="summary_large_image"/>
 
     <!-- Iconos y PWA -->
@@ -26,7 +26,7 @@
     <link rel="alternate icon" type="image/png" href="img/logogalan.png"/>
     <link rel="manifest" href="manifest.webmanifest"/>
 
-    <link rel="stylesheet" href="style.css?v=15"/>
+    <link rel="stylesheet" href="style.css?v=16"/>
 
     <!-- Datos estructurados para Google -->
     <script type="application/ld+json">
@@ -35,8 +35,8 @@
       "@type": "School",
       "name": "Institución Educativa Luis Carlos Galán Sarmiento",
       "alternateName": "IE Lucagasa",
-      "url": "https://www.lucagasa.edu.co/",
-      "logo": "https://www.lucagasa.edu.co/img/logogalan.png",
+      "url": "https://lucagasa.edu.co/",
+      "logo": "https://lucagasa.edu.co/img/logogalan.png",
       "telephone": ["+573507696725", "+573208424907"],
       "email": "ieluiscarlosgalan@sedcasanare.gov.co",
       "address": {
@@ -54,7 +54,7 @@
 <!-- TOP BAR -->
 <div class="topbar">
   <span>📍 Municipio de Orocué, Casanare, Colombia</span>
-  <span>📞 Principal: 3507696725 · Alterno: 320 8424907 &nbsp;|&nbsp; ✉️ <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>  &nbsp;|&nbsp; 🌐 www.lucagasa.edu.co</span>
+  <span>📞 Principal: 3507696725 · Alterno: 320 8424907 &nbsp;|&nbsp; ✉️ <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>  &nbsp;|&nbsp; 🌐 lucagasa.edu.co</span>
 </div>
 
 <!-- HEADER -->
@@ -64,7 +64,7 @@
   <div class="hdr-title">
       <h1 class="institution-name">Institución Educativa<br>Luis Carlos Galán Sarmiento</h1>
       <p>Esfuerzo y disciplina</p>
-      <span class="hdr-url">🌐 www.lucagasa.edu.co</span>
+      <span class="hdr-url">🌐 lucagasa.edu.co</span>
     </div>
   </div>
   <button type="button" class="btn-solicitud" aria-haspopup="dialog" aria-controls="modal" onclick="openModal()">
@@ -84,6 +84,7 @@
     <button type="button" class="tab-btn" data-tab="empleados" role="tab" aria-selected="false" aria-controls="panel-empleados" id="tab-empleados" onclick="showTab('empleados',this)">👩‍🏫 Nuestros Empleados</button>
     <button type="button" class="tab-btn" data-tab="galeria" role="tab" aria-selected="false" aria-controls="panel-galeria" id="tab-galeria" onclick="showTab('galeria',this)">🖼️ Galería</button>
     <button type="button" class="tab-btn" data-tab="noticias" role="tab" aria-selected="false" aria-controls="panel-noticias" id="tab-noticias" onclick="showTab('noticias',this)">📰 Noticias y Eventos</button>
+    <button type="button" class="tab-btn" data-tab="solicitudes" role="tab" aria-selected="false" aria-controls="panel-solicitudes" id="tab-solicitudes" onclick="showTab('solicitudes',this)">📥 Solicitudes</button>
     <button type="button" class="tab-btn" data-tab="pqrs" role="tab" aria-selected="false" aria-controls="panel-pqrs" id="tab-pqrs" onclick="showTab('pqrs',this)">📢 PQRS</button>
     <button type="button" class="tab-btn" data-tab="manual" role="tab" aria-selected="false" aria-controls="panel-manual" id="tab-manual" onclick="showTab('manual',this)">📘 Manual de Convivencia</button>
     <button type="button" class="tab-btn" data-tab="boletin" role="tab" aria-selected="false" aria-controls="panel-boletin" id="tab-boletin" onclick="showTab('boletin',this)">📊 Boletín Académico</button>
@@ -670,6 +671,10 @@
         </div>
       </div>
     </div>
+    <section class="news-public-section" aria-labelledby="news-public-title">
+      <h3 class="section-title" id="news-public-title">Noticias recientes</h3>
+      <div id="news-public" class="nlist news-public-list" aria-live="polite"></div>
+    </section>
     <section id="news-admin" class="teacher-publish" hidden>
       <div class="teacher-publish-heading">
         <span class="publish-icon">📰</span>
@@ -685,11 +690,25 @@
           <div class="fr"><label for="news-category">Categoría</label><select id="news-category" name="category"><option value="Académico">Académico</option><option value="Administrativo">Administrativo</option><option value="Ambiental">Ambiental</option><option value="Tecnología">Tecnología</option><option value="Cultural">Cultural</option><option value="Investigación">Investigación</option></select></div>
         </div>
         <div class="fr"><label for="news-summary">Resumen</label><textarea id="news-summary" name="summary" required placeholder="Resumen breve de la noticia"></textarea></div>
+        <div class="fr"><label for="news-image">URL de la imagen (opcional)</label><input id="news-image" name="imageUrl" type="url" maxlength="500" placeholder="https://ejemplo.com/imagen.jpg" /></div>
         <button class="btn btn-navy" type="submit">Publicar noticia</button>
       </form>
       <p id="news-publish-status" class="request-status" role="status" aria-live="polite"></p>
     </section>
     <div id="news-published" class="nlist" hidden></div>
+  </div>
+</div>
+
+<!-- SOLICITUDES (ADMIN) -->
+<div id="panel-solicitudes" class="panel" role="tabpanel" aria-labelledby="tab-solicitudes" aria-hidden="true" tabindex="0">
+  <div class="hero-band">
+    <p class="eyebrow">Bandeja privada</p>
+    <h2>Solicitudes recibidas</h2>
+    <p>Disponible solo con la sesión de administrador.</p>
+  </div>
+  <div class="cbody">
+    <div id="submissions-login" class="gallery-admin-login">Ingresa con la contraseña de administrador en la sección 🖼️ Galería para ver esta información.</div>
+    <div id="submissions-list" hidden></div>
   </div>
 </div>
 
@@ -727,6 +746,15 @@
       <p id="pqrs-status" class="request-status" role="status" aria-live="polite"></p>
       <button class="btn btn-navy" id="pqrs-submit" type="submit">Enviar solicitud</button>
     </form>
+    <section class="radicado-lookup" aria-labelledby="radicado-title">
+      <h3 class="section-title" id="radicado-title">Consultar mi radicado</h3>
+      <p>Ingresa el código que recibiste al enviar tu PQRS para conocer su estado.</p>
+      <div class="radicado-row">
+        <input id="radicado-input" type="text" maxlength="36" placeholder="Pega aquí tu radicado" aria-label="Número de radicado" />
+        <button class="btn btn-navy" id="radicado-search" type="button">Consultar</button>
+      </div>
+      <p id="radicado-result" class="request-status" role="status" aria-live="polite"></p>
+    </section>
   </div>
 </div>
 
@@ -809,18 +837,27 @@
     <p>Conozca como interpretar nuestro Boletín</p>
   </div>
   <div class="cbody">
-    <div class="form-wrap" style="margin-bottom:2rem">
-      <p style="font-size:.88rem;color:var(--gray);margin-bottom:1.2rem">Ingrese los datos del estudiante para consultar su boletín de notas.</p>
+    <form class="form-wrap" id="boletin-form" style="margin-bottom:2rem">
+      <p style="font-size:.88rem;color:var(--gray);margin-bottom:1.2rem">Ingrese los datos del estudiante para solicitar su boletín de notas al correo institucional.</p>
+      <div class="fr"><label for="boletin-name">Nombre del estudiante</label><input id="boletin-name" name="studentName" type="text" maxlength="120" required placeholder="Nombre y apellidos"/></div>
       <div class="row2">
-        <div class="fr"><label for="form-field-1">Documento del estudiante (T.I. / C.C.)</label><input type="text" placeholder="Número de documento" id="form-field-1"/></div>
-        <div class="fr"><label for="form-field-2">Fecha de nacimiento</label><input type="date" id="form-field-2"/></div>
+        <div class="fr"><label for="boletin-doc-type">Tipo de documento</label><select id="boletin-doc-type" name="studentDocumentType" required><option value="">— Selecciona —</option><option>Tarjeta de Identidad</option><option>Registro Civil</option><option>Cédula de Ciudadanía</option></select></div>
+        <div class="fr"><label for="boletin-doc-number">Número de documento</label><input id="boletin-doc-number" name="studentDocumentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" required placeholder="Solo números"/></div>
       </div>
       <div class="row2">
-        <div class="fr"><label for="form-field-3">Grado</label><select id="form-field-3"><option value="">— Selecciona —</option><option>Preescolar</option><option>Grado 1°</option><option>Grado 2°</option><option>Grado 3°</option><option>Grado 4°</option><option>Grado 5°</option><option>Grado 6°</option><option>Grado 7°</option><option>Grado 8°</option><option>Grado 9°</option><option>Grado 10°</option><option>Grado 11°</option></select></div>
-        <div class="fr"><label for="form-field-4">Período académico</label><select id="form-field-4"><option>Período 1 — 2024</option><option>Período 2 — 2024</option><option>Período 3 — 2024</option><option>Período 4 — 2024</option><option>Informe Final 2023</option></select></div>
+        <div class="fr"><label for="boletin-grade">Grado</label><select id="boletin-grade" name="grade" required><option value="">— Selecciona —</option><option>Preescolar</option><option>1°</option><option>2°</option><option>3°</option><option>4°</option><option>5°</option><option>6°</option><option>7°</option><option>8°</option><option>9°</option><option>10°</option><option>11°</option></select></div>
+        <div class="fr"><label for="boletin-year">Año escolar</label><input id="boletin-year" name="schoolYear" type="number" min="2000" max="2100" required placeholder="Ej.: 2026"/></div>
       </div>
-      <button type="button" class="btn btn-navy" onclick="alert('📊 En la versión en línea, aquí se mostrará el boletín académico del estudiante.\n\nPara activar esta función, comuníquese con secretaría académica.')">Consultar boletín</button>
-    </div>
+      <div class="row2">
+        <div class="fr"><label for="boletin-period">Período</label><select id="boletin-period" name="period" required><option value="">— Selecciona —</option><option>Primer período</option><option>Segundo período</option><option>Tercer período</option><option>Cuarto período</option><option>Informe final</option></select></div>
+        <div class="fr"><label for="boletin-email">Correo para recibir el boletín</label><input id="boletin-email" name="email" type="email" maxlength="254" required placeholder="correo@ejemplo.com"/></div>
+      </div>
+      <div class="payment-reminder">El valor del boletín es <strong>$6.000</strong>. Paga en Banco Agrario · Cuenta de Ahorros N° 086300028431 y confirma antes de enviar.</div>
+      <div class="request-consent-row"><input id="boletin-paid" name="paymentConfirmed" type="checkbox" required/><label for="boletin-paid">Confirmo que realicé el pago.</label><span class="field-error" aria-live="polite"></span></div>
+      <div class="request-trap" aria-hidden="true"><label for="boletin-website">Deja este campo vacío</label><input id="boletin-website" name="website" type="text" tabindex="-1" autocomplete="off"/></div>
+      <p id="boletin-status" class="request-status" role="status" aria-live="polite"></p>
+      <button class="btn btn-navy" id="boletin-submit" type="submit">Solicitar boletín</button>
+    </form>
     <h3 class="section-title">Boletines disponibles</h3>
     <div class="grid g4">
       <div class="bol-card"><div class="bol-top">📄</div><div class="bol-body"><h4>Boletín Período 1 — 2024</h4><p>Primer período lectivo 2024</p><div class="bol-dl">⬇ Descargar PDF</div></div></div>
@@ -890,11 +927,11 @@
 <!-- FOOTER -->
 <footer>
   <div class="footer-inner">
-    <div><h5>IE Luis Carlos Galán Sarmiento</h5><p>Orocué, Casanare, Colombia</p><p>www.lucagasa.edu.co</p></div>
+    <div><h5>IE Luis Carlos Galán Sarmiento</h5><p>Orocué, Casanare, Colombia</p><p>lucagasa.edu.co</p></div>
     <div><h5>Contacto</h5><p>Principal: 3507696725 · Alterno: 320 8424907</p><p>ieluiscarlosgalan@sedcasanare.gov.co</p><p>luiscarlosgalan@sedcasanare.gov.co</p></div>
       <div><h5>Secretaría de Educación</h5><p>Gobernación de Casanare</p><a href="https://www.mineducacion.gov.co/portal/">Ministerio de Educación Nacional</a><a href="https://www.icfes.gov.co/">ICFES — Pruebas Saber</a></div>
   </div>
-  <div class="footer-bottom">© 2024 IE Luis Carlos Galán Sarmiento — Todos los derechos reservados &nbsp;|&nbsp; DANE: 185230001090</div>
+  <div class="footer-bottom">© <span id="footer-year"></span> IE Luis Carlos Galán Sarmiento — Todos los derechos reservados &nbsp;|&nbsp; DANE: 185230001090</div>
 </footer>
 
 <!-- ═══════════════ MODAL SOLICITUD ═══════════════ -->
@@ -908,6 +945,6 @@
   </div>
 </div>
 
-<script src="scripts.js?v=15"></script>
+<script src="scripts.js?v=16"></script>
 </body>
 </html>
