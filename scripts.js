@@ -830,6 +830,7 @@ async function galleryAdminLogin(event) {
         galleryAdminSession = true;
         if (status) { status.textContent = 'Sesión de administrador iniciada.'; status.classList.remove('is-error'); }
         gallerySetAdminVisible();
+        closeAdminLoginModal();
         await refreshGallery();
     } catch (error) {
         if (status) { status.textContent = error.message || 'No se pudo conectar con el servidor.'; status.classList.add('is-error'); }
@@ -1740,6 +1741,32 @@ document.getElementById('radicado-cta')?.addEventListener('click', () => {
     if (!input) return;
     input.scrollIntoView({ behavior: 'smooth', block: 'center' });
     input.focus();
+});
+
+// ======================================================
+// MODAL DE ACCESO ADMINISTRADOR (página principal)
+// ======================================================
+function openAdminLoginModal() {
+    const modal = document.getElementById('admin-login-modal');
+    if (!modal) return;
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.getElementById('gallery-admin-password')?.focus();
+}
+function closeAdminLoginModal() {
+    const modal = document.getElementById('admin-login-modal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+}
+document.getElementById('hero-admin-login')?.addEventListener('click', openAdminLoginModal);
+document.getElementById('admin-login-close')?.addEventListener('click', closeAdminLoginModal);
+document.getElementById('admin-login-modal')?.addEventListener('click', event => {
+    if (event.target === event.currentTarget) closeAdminLoginModal();
+});
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (document.getElementById('admin-login-modal')?.classList.contains('open')) closeAdminLoginModal();
 });
 
 window.addEventListener('DOMContentLoaded', () => {

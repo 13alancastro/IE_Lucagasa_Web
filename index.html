@@ -105,6 +105,7 @@
     <div class="hero-actions">
       <button type="button" class="btn btn-gold" data-open-tab="historia">Conoce nuestra historia</button>
       <button type="button" class="btn btn-green" aria-haspopup="dialog" aria-controls="modal" data-open-modal>📄 Solicitar documentos</button>
+      <button type="button" class="btn btn-navy" id="hero-admin-login" data-open-admin-login>🔑 Login</button>
     </div>
   </div>
   <div class="cbody">
@@ -582,18 +583,6 @@
           <p>Docentes: indiquen su nombre, elijan una categoría y agreguen sus archivos.</p>
         </div>
       </div>
-      <div id="gallery-admin-login" class="gallery-admin-login">
-        <h4>🔐 Panel privado de subida</h4>
-        <p>Para subir álbumes al servidor institucional, ingresa con la contraseña de administrador.</p>
-        <form id="gallery-login-form">
-          <div class="fr">
-            <label for="gallery-admin-password">Contraseña de administrador</label>
-            <input id="gallery-admin-password" name="password" type="password" autocomplete="current-password" required />
-          </div>
-          <button class="btn btn-navy" type="submit">Ingresar al panel</button>
-        </form>
-        <p id="gallery-login-status" class="request-status" role="status" aria-live="polite"></p>
-      </div>
       <div id="gallery-admin-panel" hidden>
         <button id="gallery-admin-logout" class="btn btn-navy" type="button">Salir del panel</button>
       <form id="gallery-upload-form">
@@ -936,6 +925,30 @@
       <button type="button" class="modal-close" aria-label="Cerrar ventana">✕</button>
     </div>
     <div class="modal-body" id="modal-body"><!-- content injected --></div>
+  </div>
+</div>
+
+<!-- MODAL ACCESO ADMINISTRADOR -->
+<div class="modal-overlay" id="admin-login-modal" role="presentation" aria-hidden="true">
+  <div class="modal" id="admin-login-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
+    <div class="modal-header">
+      <h3 id="admin-login-title">🔐 Acceso al panel</h3>
+      <button type="button" class="modal-close" id="admin-login-close" aria-label="Cerrar ventana">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="gallery-admin-login" class="gallery-admin-login">
+        <h4>🔐 Panel privado de subida</h4>
+        <p>Para subir álbumes al servidor institucional, ingresa con la contraseña de administrador.</p>
+        <form id="gallery-login-form">
+          <div class="fr">
+            <label for="gallery-admin-password">Contraseña de administrador</label>
+            <input id="gallery-admin-password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+          <button class="btn btn-navy" type="submit">Ingresar al panel</button>
+        </form>
+        <p id="gallery-login-status" class="request-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
   </div>
 </div>
 
