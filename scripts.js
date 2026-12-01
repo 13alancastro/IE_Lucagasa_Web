@@ -431,6 +431,62 @@ function closeIfBack(event) {
     if (event.target === event.currentTarget) closeModal();
 }
 
+async function submitPQRS(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById('pqrs-status');
+    const button = document.getElementById('pqrs-submit');
+    const formData = new FormData(form);
+    const payload = {
+        requestType: formData.get('requestType'),
+        name: formData.get('name'),
+        email: formData.get('email'),
+        phone: formData.get('phone'),
+        relationship: formData.get('relationship'),
+        description: formData.get('description'),
+        website: formData.get('website')
+    };
+    if (!payload.requestType) {
+        status.textContent = 'Selecciona primero el tipo de solicitud.';
+        status.classList.add('is-error');
+        return;
+    }
+    status.textContent = 'Enviando la solicitud…';
+    status.classList.remove('is-error');
+    button.disabled = true;
+    try {
+        const response = await fetch(API_BASE + '/api/pqrs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'No se pudo enviar la solicitud.');
+        if (result.discarded) {
+            status.textContent = 'No se registró la solicitud por un posible envío automático.';
+            return;
+        }
+        status.textContent = '';
+        const badge = document.createElement('span');
+        badge.className = 'request-code';
+        badge.textContent = 'Radicado: ' + String(result.id || '').slice(0, 8).toUpperCase();
+        const success = document.createElement('strong');
+        success.className = 'request-success';
+        success.textContent = 'Tu solicitud ha sido enviada con éxito';
+        status.append(badge, document.createElement('br'), success);
+        form.reset();
+        document.querySelectorAll('.ptype').forEach(option => {
+            option.classList.remove('sel');
+            option.setAttribute('aria-pressed', 'false');
+        });
+    } catch (error) {
+        status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
+        status.classList.add('is-error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
 function avisarFormularioSinEnvio(event, nombre) {
     event.preventDefault();
     if (nombre === 'PQRS') {

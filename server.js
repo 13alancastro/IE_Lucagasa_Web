@@ -13,6 +13,7 @@ const MAX_UPLOAD_BODY_BYTES = 40 * 1024 * 1024;
 const CONSENT_VERSION = '2026-09-29-v1';
 const REQUEST_TYPES = new Set(['Cédula de Ciudadanía', 'Cédula de Extranjería']);
 const STUDENT_DOCUMENT_TYPES = new Set(['Cédula de Ciudadanía', 'Tarjeta de Identidad', 'Registro Civil']);
+const PQRS_TYPES = new Set(['Petición', 'Queja', 'Reclamo', 'Sugerencia']);
 const STUDENT_GRADES = new Set([
     'Preescolar', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°', '9°', '10°', '11°'
 ]);
@@ -110,6 +111,17 @@ function createDatabase(databasePath) {
             category TEXT NOT NULL,
             files TEXT NOT NULL DEFAULT '[]',
             created_at TEXT NOT NULL
+        ) STRICT;
+        CREATE TABLE IF NOT EXISTS pqrs_requests (
+            id TEXT PRIMARY KEY,
+            request_type TEXT NOT NULL,
+            requester_name TEXT NOT NULL,
+            requester_email TEXT NOT NULL,
+            requester_phone TEXT NOT NULL,
+            relationship TEXT NOT NULL,
+            description TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            notification_status TEXT NOT NULL DEFAULT 'pending'
         ) STRICT;
         CREATE TABLE IF NOT EXISTS news (
             id TEXT PRIMARY KEY,
@@ -214,19 +226,31 @@ function buildFormSubmitPayload(request) {
     };
 }
 
-async function sendViaFormSubmit(config, request, fetchImpl = globalThis.fetch) {
+async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
     if (!config.formSubmitEmail) return false;
     const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(config.formSubmitEmail)}`;
     const response = await fetchImpl(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(buildFormSubmitPayload(request)),
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Origin: 'http://localhost:8080',
+            Referer: 'http://localhost:8080/'
+        },
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(15000)
     });
     if (!response.ok) throw new Error(`FormSubmit respondió HTTP ${response.status}`);
     const result = await response.json().catch(() => ({}));
-    if (result.success === false) throw new Error(result.message || 'FormSubmit rechazó el envío.');
+    if (result.success === false || result.success === 'false') {
+        throw new Error(result.message || 'FormSubmit rechazó el envío.');
+    }
     return true;
+}
+
+async function sendViaFormSubmit(config, request, fetchImpl = globalThis.fetch) {
+    if (!config.formSubmitEmail) return false;
+    return postToFormSubmit(config, buildFormSubmitPayload(request), fetchImpl);
 }
 
 function jsonResponse(response, statusCode, body) {
@@ -678,6 +702,7 @@ function createServer(options = {}) {
     const ownsDatabase = !options.database;
     const sendNotification = options.sendNotification || (request => sendEmailNotification(config, request));
     const sendFormSubmit = options.sendFormSubmit || (request => sendViaFormSubmit(config, request));
+    const postFormSubmit = options.postFormSubmit || (payload => postToFormSubmit(config, payload));
     async function deliverNotification(emailRequest) {
         if (config.formSubmitEmail) {
             try {
@@ -881,6 +906,81 @@ function createServer(options = {}) {
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, {
                     error: error.statusCode ? error.message : 'No se pudo guardar la solicitud. Intenta de nuevo.'
+                });
+            }
+            return;
+        }
+
+        if (serveApi && pathname === '/api/pqrs') {
+            if (request.method !== 'POST') {
+                response.setHeader('Allow', 'POST');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!isRateLimited(request)) {
+                jsonResponse(response, 429, { error: 'Se recibieron varias solicitudes seguidas. Intenta más tarde.' });
+                return;
+            }
+            try {
+                const body = await readJsonBody(request);
+                if (typeof body?.website === 'string' && body.website.trim()) {
+                    jsonResponse(response, 201, { id: null, emailSent: false, discarded: true });
+                    return;
+                }
+                const fields = {
+                    requestType: typeof body?.requestType === 'string' ? body.requestType.trim() : '',
+                    name: typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '',
+                    email: typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '',
+                    phone: typeof body?.phone === 'string' ? body.phone.trim() : '',
+                    relationship: typeof body?.relationship === 'string' ? body.relationship.trim() : '',
+                    description: typeof body?.description === 'string' ? body.description.trim().slice(0, 2000) : ''
+                };
+                for (const [value, field] of Object.entries(fields)) assertSafeText(value, field);
+                if (!PQRS_TYPES.has(fields.requestType)) throw httpError(400, 'Selecciona un tipo de solicitud válido.');
+                if (!fields.name || fields.name.length > 120) throw httpError(400, 'Revisa tu nombre.');
+                if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(fields.email) || fields.email.length > 254) {
+                    throw httpError(400, 'Escribe un correo electrónico válido.');
+                }
+                if (!/^[0-9() +.-]{7,20}$/.test(fields.phone)) throw httpError(400, 'Revisa el número de teléfono.');
+                if (!fields.relationship || fields.relationship.length > 80) throw httpError(400, 'Selecciona tu relación con la institución.');
+                if (!fields.description || fields.description.length < 10) throw httpError(400, 'Describe tu solicitud con más detalle.');
+
+                const id = crypto.randomUUID();
+                const createdAt = new Date().toISOString();
+                database.prepare(`
+                    INSERT INTO pqrs_requests (
+                        id, request_type, requester_name, requester_email, requester_phone,
+                        relationship, description, created_at, notification_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                `).run(id, fields.requestType, fields.name, fields.email, fields.phone, fields.relationship, fields.description, createdAt);
+
+                let emailSent = false;
+                let errorCode = null;
+                if (config.formSubmitEmail) {
+                    try {
+                        emailSent = Boolean(await postFormSubmit({
+                            _subject: `PQRS ${fields.requestType} - ${id}`,
+                            _template: 'table',
+                            Radicado: id,
+                            'Tipo de solicitud': fields.requestType,
+                            'Nombre': fields.name,
+                            'Correo': fields.email,
+                            'Teléfono': fields.phone,
+                            'Relación con la institución': fields.relationship,
+                            'Descripción': fields.description,
+                            'Fecha de recepción': createdAt
+                        }));
+                    } catch (error) {
+                        errorCode = typeof error?.message === 'string' ? error.message.slice(0, 80) : 'FORMSUBMIT_ERROR';
+                        console.warn('No se pudo enviar la PQRS por FormSubmit: %s', errorCode);
+                    }
+                }
+                database.prepare('UPDATE pqrs_requests SET notification_status = ? WHERE id = ?')
+                    .run(emailSent ? 'sent' : 'failed', id);
+                jsonResponse(response, 201, { id, emailSent });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, {
+                    error: error.statusCode ? error.message : 'No se pudo registrar la PQRS. Intenta de nuevo.'
                 });
             }
             return;
@@ -1305,6 +1405,7 @@ module.exports = {
     backupDatabase,
     buildFormSubmitPayload,
     createCaptchaStore,
+    postToFormSubmit,
     createDatabase,
     createServer,
     mailIsConfigured,

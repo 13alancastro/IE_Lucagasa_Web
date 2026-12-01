@@ -26,7 +26,7 @@
     <link rel="alternate icon" type="image/png" href="img/logogalan.png"/>
     <link rel="manifest" href="manifest.webmanifest"/>
 
-    <link rel="stylesheet" href="style.css?v=12"/>
+    <link rel="stylesheet" href="style.css?v=13"/>
 
     <!-- Datos estructurados para Google -->
     <script type="application/ld+json">
@@ -708,7 +708,7 @@
       <button type="button" class="ptype" aria-pressed="false" onclick="selPQRS(this,'Reclamo')"><div class="pi">❗</div><h4>Reclamo</h4><p>Corrección de situaciones que afectan derechos</p></button>
       <button type="button" class="ptype" aria-pressed="false" onclick="selPQRS(this,'Sugerencia')"><div class="pi">💡</div><h4>Sugerencia</h4><p>Propuestas de mejora</p></button>
     </div>
-    <form class="form-wrap" onsubmit="avisarFormularioSinEnvio(event, 'PQRS')">
+    <form class="form-wrap" id="pqrs-form" onsubmit="submitPQRS(event)">
       <div class="fr"><label for="pqrs-name">Nombre completo</label><input id="pqrs-name" name="name" type="text" placeholder="Tu nombre y apellidos" autocomplete="name" required /></div>
       <div class="row2">
         <div class="fr"><label for="pqrs-email">Correo electrónico</label><input id="pqrs-email" name="email" type="email" placeholder="correo@ejemplo.com" autocomplete="email" required /></div>
@@ -720,7 +720,12 @@
       </div>
       <div class="fr"><label for="pqrs-tipo">Tipo de solicitud</label><input type="text" id="pqrs-tipo" name="requestType" readonly aria-required="true" placeholder="Selecciona arriba el tipo..." style="background:#f0f2f5"/></div>
       <div class="fr"><label for="pqrs-description">Descripción detallada</label><textarea id="pqrs-description" name="description" required placeholder="Describe con detalle tu petición, queja, reclamo o sugerencia..."></textarea></div>
-      <button class="btn btn-navy" type="submit">Validar formulario</button>
+      <div class="request-trap" aria-hidden="true">
+        <label for="pqrs-website">Deja este campo vacío</label>
+        <input id="pqrs-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+      <p id="pqrs-status" class="request-status" role="status" aria-live="polite"></p>
+      <button class="btn btn-navy" id="pqrs-submit" type="submit">Enviar solicitud</button>
     </form>
   </div>
 </div>
@@ -898,6 +903,6 @@
   </div>
 </div>
 
-<script src="scripts.js?v=12"></script>
+<script src="scripts.js?v=13"></script>
 </body>
 </html>

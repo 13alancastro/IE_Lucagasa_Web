@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
-const { backupDatabase, createCaptchaStore, createDatabase, createServer, sendEmailNotification } = require('../server');
+const { backupDatabase, createCaptchaStore, createDatabase, createServer, postToFormSubmit, sendEmailNotification } = require('../server');
 
 const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'solicitudes-'));
 const databasePath = path.join(tempDirectory, 'requests.sqlite');
@@ -820,6 +820,67 @@ test('envía los datos de la solicitud por FormSubmit cuando está configurado',
     } finally {
         await new Promise(resolve => formServer.close(resolve));
     }
+});
+
+test('registra PQRS y envía sus datos por FormSubmit', async () => {
+    let payload = null;
+    const pqrsServer = createServer({
+        database,
+        captchaStore,
+        config: { formSubmitEmail: 'ieluiscarlosgalan@sedcasanare.gov.co' },
+        sendNotification: async () => false,
+        postFormSubmit: async data => {
+            payload = data;
+            return true;
+        },
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        pqrsServer.once('error', reject);
+        pqrsServer.listen(0, '127.0.0.1', resolve);
+    });
+    const pqrsBase = `http://127.0.0.1:${pqrsServer.address().port}`;
+    const valid = {
+        requestType: 'Sugerencia',
+        name: 'Ana Pérez',
+        email: 'ana@example.com',
+        phone: '3507696725',
+        relationship: 'Padre/madre de familia',
+        description: 'Sugerencia para mejorar el servicio de secretaría.',
+        website: ''
+    };
+    try {
+        const ok = await fetch(`${pqrsBase}/api/pqrs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(valid)
+        });
+        assert.equal(ok.status, 201);
+        assert.equal((await ok.json()).emailSent, true);
+        assert.ok(payload);
+        assert.equal(payload['Tipo de solicitud'], 'Sugerencia');
+        assert.equal(payload['Correo'], 'ana@example.com');
+
+        const invalid = await fetch(`${pqrsBase}/api/pqrs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...valid, requestType: 'Otro' })
+        });
+        assert.equal(invalid.status, 400);
+    } finally {
+        await new Promise(resolve => pqrsServer.close(resolve));
+    }
+});
+
+test('detecta que FormSubmit requiere activación', async () => {
+    const fakeFetch = async () => ({
+        ok: true,
+        json: async () => ({ success: 'false', message: "This form needs Activation." })
+    });
+    await assert.rejects(
+        () => postToFormSubmit({ formSubmitEmail: 'correo@institucion.gov.co' }, { _subject: 'Prueba' }, fakeFetch),
+        /Activation/
+    );
 });
 
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
