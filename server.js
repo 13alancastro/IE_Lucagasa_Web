@@ -263,6 +263,49 @@ function buildFormSubmitPayload(request) {
     };
 }
 
+function buildBoletinFormSubmitPayload(request) {
+    return {
+        _subject: `Solicitud de boletín ${request.id}`,
+        _template: 'table',
+        Radicado: request.id,
+        'Nombre del estudiante': request.studentName,
+        'Documento del estudiante': `${request.studentDocumentType} ${request.studentDocumentNumber}`,
+        Grado: request.grade,
+        'Año escolar': request.schoolYear,
+        Período: request.period,
+        'Correo para envío': request.email,
+        'Fecha de recepción': request.createdAt
+    };
+}
+
+function buildPqrsFormSubmitPayload(request) {
+    return {
+        _subject: `PQRS ${request.requestType} - ${request.id}`,
+        _template: 'table',
+        Radicado: request.id,
+        'Tipo de solicitud': request.requestType,
+        'Nombre': request.name,
+        'Correo': request.email,
+        'Teléfono': request.phone,
+        'Relación con la institución': request.relationship,
+        'Descripción': request.description,
+        'Fecha de recepción': request.createdAt
+    };
+}
+
+function buildContactFormSubmitPayload(request) {
+    return {
+        _subject: `Mensaje de contacto: ${request.subject}`,
+        _template: 'table',
+        Radicado: request.id,
+        'Nombre': request.name,
+        'Correo': request.email,
+        'Asunto': request.subject,
+        'Mensaje': request.message,
+        'Fecha de recepción': request.createdAt
+    };
+}
+
 let formSubmitActivationPendingUntil = 0;
 
 async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
@@ -1047,18 +1090,11 @@ function createServer(options = {}) {
                 let emailSent = false;
                 if (config.formSubmitEmail) {
                     try {
-                        emailSent = Boolean(await postFormSubmit({
-                            _subject: `Solicitud de boletín ${id}`,
-                            _template: 'table',
-                            Radicado: id,
-                            'Nombre del estudiante': fields.studentName,
-                            'Documento del estudiante': `${fields.studentDocumentType} ${fields.studentDocumentNumber}`,
-                            Grado: fields.grade,
-                            'Año escolar': fields.schoolYear,
-                            Período: fields.period,
-                            'Correo para envío': fields.email,
-                            'Fecha de recepción': createdAt
-                        }));
+                        emailSent = Boolean(await postFormSubmit(buildBoletinFormSubmitPayload({
+                            id, studentName: fields.studentName, studentDocumentType: fields.studentDocumentType,
+                            studentDocumentNumber: fields.studentDocumentNumber, grade: fields.grade,
+                            schoolYear: fields.schoolYear, period: fields.period, email: fields.email, createdAt
+                        })));
                     } catch (error) {
                         console.warn('No se pudo enviar la solicitud de boletín: %s', error.message);
                     }
@@ -1118,18 +1154,10 @@ function createServer(options = {}) {
                 let errorCode = null;
                 if (config.formSubmitEmail) {
                     try {
-                        emailSent = Boolean(await postFormSubmit({
-                            _subject: `PQRS ${fields.requestType} - ${id}`,
-                            _template: 'table',
-                            Radicado: id,
-                            'Tipo de solicitud': fields.requestType,
-                            'Nombre': fields.name,
-                            'Correo': fields.email,
-                            'Teléfono': fields.phone,
-                            'Relación con la institución': fields.relationship,
-                            'Descripción': fields.description,
-                            'Fecha de recepción': createdAt
-                        }));
+                        emailSent = Boolean(await postFormSubmit(buildPqrsFormSubmitPayload({
+                            id, requestType: fields.requestType, name: fields.name, email: fields.email,
+                            phone: fields.phone, relationship: fields.relationship, description: fields.description, createdAt
+                        })));
                     } catch (error) {
                         errorCode = typeof error?.message === 'string' ? error.message.slice(0, 80) : 'FORMSUBMIT_ERROR';
                         console.warn('No se pudo enviar la PQRS por FormSubmit: %s', errorCode);
@@ -1230,16 +1258,9 @@ function createServer(options = {}) {
                 let emailSent = false;
                 if (config.formSubmitEmail) {
                     try {
-                        emailSent = Boolean(await postFormSubmit({
-                            _subject: `Mensaje de contacto: ${fields.subject}`,
-                            _template: 'table',
-                            Radicado: id,
-                            'Nombre': fields.name,
-                            'Correo': fields.email,
-                            'Asunto': fields.subject,
-                            'Mensaje': fields.message,
-                            'Fecha de recepción': createdAt
-                        }));
+                        emailSent = Boolean(await postFormSubmit(buildContactFormSubmitPayload({
+                            id, name: fields.name, email: fields.email, subject: fields.subject, message: fields.message, createdAt
+                        })));
                     } catch (error) {
                         console.warn('No se pudo enviar el mensaje de contacto por FormSubmit: %s', error.message);
                     }
@@ -1702,7 +1723,10 @@ module.exports = {
     CONSENT_VERSION,
     assertSafeText,
     backupDatabase,
+    buildContactFormSubmitPayload,
+    buildBoletinFormSubmitPayload,
     buildFormSubmitPayload,
+    buildPqrsFormSubmitPayload,
     createCaptchaStore,
     postToFormSubmit,
     createDatabase,
