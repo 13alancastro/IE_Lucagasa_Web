@@ -134,7 +134,19 @@ Todas estas operaciones requieren la cookie de administrador y están protegidas
 - **Tipo de cuenta:** Ahorros
 - **Número:** 086300028431
 
-Estas tarifas y los datos bancarios se muestran dentro del formulario de solicitud (paso 2) y en el recordatorio del paso 3.
+Estas tarifas y los datos bancarios se muestran dentro del formulario de solicitud (paso 1) y en el recordatorio del paso 3.
+
+### 📧 Envío de la solicitud al correo institucional
+
+El servidor envía los datos por **FormSubmit** (`POST` a `https://formsubmit.co/ajax/...`) cuando configuras:
+
+```ini
+FORMSUBMIT_EMAIL=ieluiscarlosgalan@sedcasanare.gov.co
+```
+
+> La **primera vez**, FormSubmit envía un correo de confirmación a esa dirección: debes abrirlo y aprobar la activación para que empiecen a llegar las solicitudes.
+
+Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El correo incluye radicado, datos del solicitante, datos del estudiante, comprobante de pago y fecha.
 
 El formulario de solicitud tiene **4 pasos**:
 

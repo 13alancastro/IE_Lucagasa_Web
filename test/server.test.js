@@ -788,6 +788,40 @@ test('aplica requisitos especiales al certificado académico y exige pago confir
     assert.match(script, /Confirmo que realicé el pago/);
 });
 
+test('envía los datos de la solicitud por FormSubmit cuando está configurado', async () => {
+    let captured = null;
+    const formServer = createServer({
+        database,
+        captchaStore,
+        config: { formSubmitEmail: 'ieluiscarlosgalan@sedcasanare.gov.co' },
+        sendNotification: async () => false,
+        sendFormSubmit: async request => {
+            captured = request;
+            return true;
+        },
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        formServer.once('error', reject);
+        formServer.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+        const response = await fetch(`http://127.0.0.1:${formServer.address().port}/api/document-requests`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(withCaptcha(validRequest))
+        });
+        assert.equal(response.status, 201);
+        assert.equal((await response.json()).emailSent, true);
+        assert.ok(captured);
+        assert.equal(captured.studentName, 'Juan Pérez López');
+        assert.equal(captured.paymentReference, '');
+        assert.ok(captured.id);
+    } finally {
+        await new Promise(resolve => formServer.close(resolve));
+    }
+});
+
 test('crea respaldos de la base de datos con VACUUM INTO', () => {
     const name = backupDatabase(database, databasePath);
     const backupPath = path.join(path.dirname(databasePath), 'backups', name);

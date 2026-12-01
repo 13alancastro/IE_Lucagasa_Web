@@ -72,7 +72,8 @@ function readConfig(env = process.env) {
         smtpUser: (env.SMTP_USER || '').trim(),
         smtpPassword: env.SMTP_PASS || '',
         mailFrom: (env.MAIL_FROM || env.SMTP_USER || '').trim(),
-        corsOrigins: (env.CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean)
+        corsOrigins: (env.CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean),
+        formSubmitEmail: (env.FORMSUBMIT_EMAIL || '').trim()
     };
 }
 
@@ -190,6 +191,41 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         disableFileAccess: true,
         disableUrlAccess: true
     });
+    return true;
+}
+
+function buildFormSubmitPayload(request) {
+    return {
+        _subject: `Solicitud de documento ${request.id}`,
+        _template: 'table',
+        Radicado: request.id,
+        'Nombre del solicitante': request.name,
+        'Tipo de documento del solicitante': request.documentType,
+        'Número de documento del solicitante': request.documentNumber,
+        'Documento solicitado': request.document,
+        'Correo para enviar el documento': request.email,
+        'Comprobante de pago': request.paymentReference || 'No indicado',
+        'Nombre del estudiante': request.studentName,
+        'Tipo de documento del estudiante': request.studentDocumentType,
+        'Número de documento del estudiante': request.studentDocumentNumber,
+        Grado: request.studentGrade || 'No aplica',
+        'Año escolar': request.schoolYear,
+        'Fecha de recepción': request.createdAt
+    };
+}
+
+async function sendViaFormSubmit(config, request, fetchImpl = globalThis.fetch) {
+    if (!config.formSubmitEmail) return false;
+    const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(config.formSubmitEmail)}`;
+    const response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(buildFormSubmitPayload(request)),
+        signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error(`FormSubmit respondió HTTP ${response.status}`);
+    const result = await response.json().catch(() => ({}));
+    if (result.success === false) throw new Error(result.message || 'FormSubmit rechazó el envío.');
     return true;
 }
 
@@ -641,6 +677,17 @@ function createServer(options = {}) {
     const database = options.database || createDatabase(options.databasePath || config.databasePath);
     const ownsDatabase = !options.database;
     const sendNotification = options.sendNotification || (request => sendEmailNotification(config, request));
+    const sendFormSubmit = options.sendFormSubmit || (request => sendViaFormSubmit(config, request));
+    async function deliverNotification(emailRequest) {
+        if (config.formSubmitEmail) {
+            try {
+                if (await sendFormSubmit(emailRequest)) return true;
+            } catch (error) {
+                console.warn('FormSubmit no pudo enviar el aviso: %s', error.message);
+            }
+        }
+        return Boolean(await sendNotification(emailRequest));
+    }
     const rateLimit = options.rateLimit || { maxRequests: 10, windowMs: 15 * 60 * 1000 };
     const adminPassword = options.adminPassword !== undefined ? options.adminPassword : config.adminPassword;
     const adminSessions = new Map();
@@ -818,7 +865,7 @@ function createServer(options = {}) {
                 let emailSent = false;
                 let errorCode = null;
                 try {
-                    emailSent = Boolean(await sendNotification(emailRequest));
+                    emailSent = Boolean(await deliverNotification(emailRequest));
                 } catch (error) {
                     errorCode = typeof error?.code === 'string' ? error.code.slice(0, 40) : 'SMTP_ERROR';
                     console.error('No se pudo enviar el aviso SMTP para la solicitud %s (%s).', id, errorCode);
@@ -1256,6 +1303,7 @@ if (require.main === module) {
 module.exports = {
     CONSENT_VERSION,
     backupDatabase,
+    buildFormSubmitPayload,
     createCaptchaStore,
     createDatabase,
     createServer,
