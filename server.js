@@ -240,8 +240,13 @@ function buildFormSubmitPayload(request) {
     };
 }
 
+let formSubmitActivationPendingUntil = 0;
+
 async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
     if (!config.formSubmitEmail) return false;
+    if (Date.now() < formSubmitActivationPendingUntil) {
+        throw new Error('FormSubmit pendiente de activación.');
+    }
     const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(config.formSubmitEmail)}`;
     const response = await fetchImpl(endpoint, {
         method: 'POST',
@@ -252,12 +257,16 @@ async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
             Referer: 'http://localhost:8080/'
         },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(8000)
     });
     if (!response.ok) throw new Error(`FormSubmit respondió HTTP ${response.status}`);
     const result = await response.json().catch(() => ({}));
     if (result.success === false || result.success === 'false') {
-        throw new Error(result.message || 'FormSubmit rechazó el envío.');
+        const message = result.message || 'FormSubmit rechazó el envío.';
+        if (/activation/i.test(message)) {
+            formSubmitActivationPendingUntil = Date.now() + 60 * 60 * 1000;
+        }
+        throw new Error(message);
     }
     return true;
 }
@@ -763,6 +772,7 @@ function createServer(options = {}) {
     }
     const isRateLimited = createRateLimiter(rateLimit);
     const isCaptchaRateLimited = createRateLimiter({ maxRequests: 30, windowMs: 15 * 60 * 1000 });
+    const isLoginRateLimited = createRateLimiter({ maxRequests: 3, windowMs: 15 * 60 * 1000 });
 
     function issueAdminToken() {
         const token = crypto.randomUUID();
@@ -954,7 +964,7 @@ function createServer(options = {}) {
                     relationship: typeof body?.relationship === 'string' ? body.relationship.trim() : '',
                     description: typeof body?.description === 'string' ? body.description.trim().slice(0, 2000) : ''
                 };
-                for (const [value, field] of Object.entries(fields)) assertSafeText(value, field);
+                for (const [field, value] of Object.entries(fields)) assertSafeText(value, field);
                 if (!PQRS_TYPES.has(fields.requestType)) throw httpError(400, 'Selecciona un tipo de solicitud válido.');
                 if (!fields.name || fields.name.length > 120) throw httpError(400, 'Revisa tu nombre.');
                 if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(fields.email) || fields.email.length > 254) {
@@ -1027,7 +1037,7 @@ function createServer(options = {}) {
                     subject: typeof body?.subject === 'string' ? body.subject.trim().slice(0, 140) : '',
                     message: typeof body?.message === 'string' ? body.message.trim().slice(0, 2000) : ''
                 };
-                for (const [value, field] of Object.entries(fields)) assertSafeText(value, field);
+                for (const [field, value] of Object.entries(fields)) assertSafeText(value, field);
                 if (!fields.name || fields.name.length > 120) throw httpError(400, 'Revisa tu nombre.');
                 if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(fields.email) || fields.email.length > 254) {
                     throw httpError(400, 'Escribe un correo electrónico válido.');
@@ -1110,7 +1120,7 @@ function createServer(options = {}) {
                 jsonResponse(response, 405, { error: 'Método no permitido.' });
                 return;
             }
-            if (!isRateLimited(request)) {
+            if (!isLoginRateLimited(request)) {
                 jsonResponse(response, 429, { error: 'Se recibieron varias solicitudes seguidas. Intenta más tarde.' });
                 return;
             }
@@ -1487,6 +1497,7 @@ if (require.main === module) {
 
 module.exports = {
     CONSENT_VERSION,
+    assertSafeText,
     backupDatabase,
     buildFormSubmitPayload,
     createCaptchaStore,

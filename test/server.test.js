@@ -38,6 +38,16 @@ after(async () => {
     fs.rmSync(tempDirectory, { recursive: true, force: true });
 });
 
+const validPqrs = {
+    requestType: 'Queja',
+    name: 'Ana Pérez',
+    email: 'ana@example.com',
+    phone: '3507696725',
+    relationship: 'Estudiante',
+    description: 'Descripción suficiente de la queja presentada.',
+    website: ''
+};
+
 const validRequest = {
     name: '  Ana   Pérez ',
     documentType: 'Cédula de Ciudadanía',
@@ -944,6 +954,27 @@ test('exige el período cuando se solicita el boletín de notas', async () => {
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /Período del boletín/);
     assert.match(script, /Cuarto período/);
+});
+
+test('rechaza HTML y JavaScript en PQRS y contacto', async () => {
+    const pqrsPayloads = [
+        { ...validPqrs, name: '<script>alert(1)</script>' },
+        { ...validPqrs, description: '<img src=x onerror=alert(1)>' }
+    ];
+    for (const body of pqrsPayloads) {
+        const response = await fetch(`${baseUrl}/api/pqrs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        assert.equal(response.status, 400);
+    }
+    const contact = await fetch(`${baseUrl}/api/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Ana', email: 'a@b.com', subject: 'javascript:alert(1)', message: 'mensaje de prueba suficiente', website: '' })
+    });
+    assert.equal(contact.status, 400);
 });
 
 test('detecta que FormSubmit requiere activación', async () => {
