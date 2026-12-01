@@ -595,7 +595,7 @@ async function submitBoletin(event) {
     }
 }
 
-document.getElementById('boletin-form')?.addEventListener('submit', submitBoletin);
+document.getElementById('boletin-submit')?.addEventListener('click', () => openModal());
 
 async function consultarRadicado() {
     const input = document.getElementById('radicado-input');
