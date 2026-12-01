@@ -540,7 +540,7 @@ function normalizeAndValidate(body) {
     }
     if (isAcademicCertificate) {
         if (!schoolYear || schoolYear.length > 60) {
-            throw httpError(400, 'Escribe el año escolar del cual necesitas el certificado.');
+            throw httpError(400, 'Selecciona el grado sobre el cual se va a solicitar el certificado académico, desde grado preescolar hasta grado once.');
         }
     } else {
         if (!STUDENT_GRADES.has(studentGrade)) {

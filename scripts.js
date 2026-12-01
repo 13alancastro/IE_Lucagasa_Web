@@ -108,7 +108,7 @@ function validateRequestStep(step) {
             const isAcademic = form.querySelector('#request-document')?.value === 'Certificado Académico';
             if (isAcademic) {
                 if (!field.value.trim() || field.value.trim().length > 60) {
-                    message = 'Escribe el año escolar del cual necesitas el certificado.';
+                    message = 'Selecciona el grado sobre el cual se va a solicitar el certificado académico, desde grado preescolar hasta grado once.';
                 }
             } else if (!/^\d{4}$/.test(field.value) || Number(field.value) < 2000 || Number(field.value) > 2100) {
                 message = 'Escribe un año escolar válido (4 dígitos).';
@@ -738,7 +738,7 @@ function configureStudentFields() {
         gradeSelect.required = !isAcademic;
         if (isAcademic) gradeSelect.value = '';
     }
-    if (yearLabel) yearLabel.textContent = isAcademic ? 'Año escolar del cual necesitas el certificado' : 'Año escolar';
+    if (yearLabel) yearLabel.textContent = isAcademic ? 'Selecciona el grado sobre el cual se va a solicitar el certificado académico, desde grado preescolar hasta grado once' : 'Año escolar';
     yearInput.type = isAcademic ? 'text' : 'number';
     yearInput.placeholder = isAcademic ? 'Ej.: 2023 - 2024' : 'Ej.: 2026';
     yearInput.maxLength = isAcademic ? 60 : 4;
