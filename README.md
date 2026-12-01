@@ -180,6 +180,7 @@ El formulario además exige un **CAPTCHA** generado por el servidor (`GET /api/c
 ## 🛡️ Seguridad
 
 - Cabeceras: CSP, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`.
+- **CSP estricta sin `'unsafe-inline'`**: `script-src 'self' 'sha256-…'` (hash para el JSON-LD) y `style-src 'self' https://fonts.googleapis.com`. Los manejadores de eventos se registran desde `scripts.js` y los estilos desde `style.css`; no se usan atributos inline (`onclick`, `style="..."`) ni bloques `<style>`.
 - Cookie de sesión `HttpOnly` + `SameSite=Strict` (inmune a XSS para robo de token).
 - Rate limiting en login y envío de solicitudes; protección contra fuerza bruta.
 - Validación estricta de tipos, correo y tamaño de cuerpo.

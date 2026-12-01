@@ -710,8 +710,8 @@ const CONTENT_TYPES = new Map([
 
 const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "script-src 'self' 'sha256-Rfgz6WwuGsMfjjQp68P3+r/AI7pbDZOWgLvvZMXbnn0=",
+    "style-src 'self' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: https:",
     "connect-src 'self'",

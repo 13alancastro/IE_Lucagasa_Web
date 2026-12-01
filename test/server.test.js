@@ -178,8 +178,17 @@ test('expone cabeceras de seguridad y protege contra clickjacking y MIME sniffin
     assert.ok(home.headers.get('content-security-policy'));
     assert.ok(home.headers.get('content-security-policy').includes("default-src 'self'"));
     assert.ok(home.headers.get('content-security-policy').includes("worker-src 'self'"));
+    const csp = home.headers.get('content-security-policy') || '';
+    assert.equal(csp.includes("'unsafe-inline'"), false, 'La CSP no debe permitir script inline (unsafe-inline)');
+    assert.ok(csp.includes("script-src 'self' 'sha256-"), 'La CSP debe permitir el script externo y el JSON-LD con hash');
+    assert.ok(csp.includes("style-src 'self' https://fonts.googleapis.com"), 'La CSP debe permitir solo estilos externos y Google Fonts');
     assert.equal(home.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
     assert.ok(home.headers.get('permissions-policy'));
+
+    const html = await home.text();
+    assert.equal(/\bon[a-z]+\s*=/.test(html), false, 'No debe existir ningún manejador inline (onclick=, onsubmit=, etc.)');
+    assert.equal(/<style[\s>]/.test(html), false, 'No debe existir bloques <style> inline');
+    assert.equal(/style\s*=\s*["'{]/.test(html), false, 'No debe existir estilo inline (style="...")');
 });
 
 test('rechaza métodos no permitidos en la API y rutas desconocidas', async () => {

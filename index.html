@@ -26,7 +26,7 @@
     <link rel="alternate icon" type="image/png" href="img/logogalan.png"/>
     <link rel="manifest" href="manifest.webmanifest"/>
 
-    <link rel="stylesheet" href="style.css?v=16"/>
+    <link rel="stylesheet" href="style.css?v=17"/>
 
     <!-- Datos estructurados para Google -->
     <script type="application/ld+json">
@@ -67,30 +67,30 @@
       <span class="hdr-url">🌐 lucagasa.edu.co</span>
     </div>
   </div>
-  <button type="button" class="btn-solicitud" aria-haspopup="dialog" aria-controls="modal" onclick="openModal()">
+  <button type="button" class="btn-solicitud" aria-haspopup="dialog" aria-controls="modal" data-open-modal>
     <span>📄</span> Solicitud de Documentos
   </button>
 </header>
 
 <!-- NAV -->
 <nav aria-label="Navegación principal">
-  <button type="button" class="nav-arrow nav-arrow-left" id="nav-prev" aria-label="Desplazar menú a la izquierda" onclick="scrollNav(-1)">‹</button>
+  <button type="button" class="nav-arrow nav-arrow-left" id="nav-prev" aria-label="Desplazar menú a la izquierda">‹</button>
   <div class="nav-inner" id="nav-inner" role="tablist" aria-label="Secciones del sitio" aria-orientation="horizontal">
-    <button type="button" class="tab-btn active" data-tab="inicio" role="tab" aria-selected="true" aria-controls="panel-inicio" id="tab-inicio" onclick="showTab('inicio',this)">🏠 Inicio</button>
-    <button type="button" class="tab-btn" data-tab="historia" role="tab" aria-selected="false" aria-controls="panel-historia" id="tab-historia" onclick="showTab('historia',this)">📖 Nuestra Historia</button>
-    <button type="button" class="tab-btn" data-tab="mision" role="tab" aria-selected="false" aria-controls="panel-mision" id="tab-mision" onclick="showTab('mision',this)">🎯 Misión</button>
-    <button type="button" class="tab-btn" data-tab="vision" role="tab" aria-selected="false" aria-controls="panel-vision" id="tab-vision" onclick="showTab('vision',this)">🔭 Visión</button>
-    <button type="button" class="tab-btn" data-tab="admin" role="tab" aria-selected="false" aria-controls="panel-admin" id="tab-admin" onclick="showTab('admin',this)">👥 Cuerpo Administrativo</button>
-    <button type="button" class="tab-btn" data-tab="empleados" role="tab" aria-selected="false" aria-controls="panel-empleados" id="tab-empleados" onclick="showTab('empleados',this)">👩‍🏫 Nuestros Empleados</button>
-    <button type="button" class="tab-btn" data-tab="galeria" role="tab" aria-selected="false" aria-controls="panel-galeria" id="tab-galeria" onclick="showTab('galeria',this)">🖼️ Galería</button>
-    <button type="button" class="tab-btn" data-tab="noticias" role="tab" aria-selected="false" aria-controls="panel-noticias" id="tab-noticias" onclick="showTab('noticias',this)">📰 Noticias y Eventos</button>
-    <button type="button" class="tab-btn" data-tab="solicitudes" role="tab" aria-selected="false" aria-controls="panel-solicitudes" id="tab-solicitudes" onclick="showTab('solicitudes',this)">📥 Solicitudes</button>
-    <button type="button" class="tab-btn" data-tab="pqrs" role="tab" aria-selected="false" aria-controls="panel-pqrs" id="tab-pqrs" onclick="showTab('pqrs',this)">📢 PQRS</button>
-    <button type="button" class="tab-btn" data-tab="manual" role="tab" aria-selected="false" aria-controls="panel-manual" id="tab-manual" onclick="showTab('manual',this)">📘 Manual de Convivencia</button>
-    <button type="button" class="tab-btn" data-tab="boletin" role="tab" aria-selected="false" aria-controls="panel-boletin" id="tab-boletin" onclick="showTab('boletin',this)">📊 Boletín Académico</button>
-    <button type="button" class="tab-btn" data-tab="contacto" role="tab" aria-selected="false" aria-controls="panel-contacto" id="tab-contacto" onclick="showTab('contacto',this)">📞 Contáctanos</button>
+    <button type="button" class="tab-btn active" data-tab="inicio" role="tab" aria-selected="true" aria-controls="panel-inicio" id="tab-inicio">🏠 Inicio</button>
+    <button type="button" class="tab-btn" data-tab="historia" role="tab" aria-selected="false" aria-controls="panel-historia" id="tab-historia">📖 Nuestra Historia</button>
+    <button type="button" class="tab-btn" data-tab="mision" role="tab" aria-selected="false" aria-controls="panel-mision" id="tab-mision">🎯 Misión</button>
+    <button type="button" class="tab-btn" data-tab="vision" role="tab" aria-selected="false" aria-controls="panel-vision" id="tab-vision">🔭 Visión</button>
+    <button type="button" class="tab-btn" data-tab="admin" role="tab" aria-selected="false" aria-controls="panel-admin" id="tab-admin">👥 Cuerpo Administrativo</button>
+    <button type="button" class="tab-btn" data-tab="empleados" role="tab" aria-selected="false" aria-controls="panel-empleados" id="tab-empleados">👩‍🏫 Nuestros Empleados</button>
+    <button type="button" class="tab-btn" data-tab="galeria" role="tab" aria-selected="false" aria-controls="panel-galeria" id="tab-galeria">🖼️ Galería</button>
+    <button type="button" class="tab-btn" data-tab="noticias" role="tab" aria-selected="false" aria-controls="panel-noticias" id="tab-noticias">📰 Noticias y Eventos</button>
+    <button type="button" class="tab-btn" data-tab="solicitudes" role="tab" aria-selected="false" aria-controls="panel-solicitudes" id="tab-solicitudes">📥 Solicitudes</button>
+    <button type="button" class="tab-btn" data-tab="pqrs" role="tab" aria-selected="false" aria-controls="panel-pqrs" id="tab-pqrs">📢 PQRS</button>
+    <button type="button" class="tab-btn" data-tab="manual" role="tab" aria-selected="false" aria-controls="panel-manual" id="tab-manual">📘 Manual de Convivencia</button>
+    <button type="button" class="tab-btn" data-tab="boletin" role="tab" aria-selected="false" aria-controls="panel-boletin" id="tab-boletin">📊 Boletín Académico</button>
+    <button type="button" class="tab-btn" data-tab="contacto" role="tab" aria-selected="false" aria-controls="panel-contacto" id="tab-contacto">📞 Contáctanos</button>
   </div>
-  <button type="button" class="nav-arrow nav-arrow-right" id="nav-next" aria-label="Desplazar menú a la derecha" onclick="scrollNav(1)">›</button>
+  <button type="button" class="nav-arrow nav-arrow-right" id="nav-next" aria-label="Desplazar menú a la derecha">›</button>
 </nav>
 
 <main id="main-content">
@@ -98,46 +98,46 @@
 
 <!-- INICIO -->
 <div id="panel-inicio" class="panel active" role="tabpanel" aria-labelledby="tab-inicio" aria-hidden="false" tabindex="0">
-  <div class="hero-band hero-home" style="padding-bottom:3rem">
+  <div class="hero-band hero-home hero-pad">
     <p class="eyebrow">Bienvenidos a nuestra comunidad educativa</p>
     <h2 class="institution-name">Institución Educativa<br>Luis Carlos Galán Sarmiento</h2>
     <p>Comprometidos con la formación integral de niños,niñas y jóvenes del municipio de Orocué, Casanare. Más de tres décadas de trayectoria formando personas.</p>
-    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem;margin-top:1.4rem">
-      <button type="button" class="btn btn-gold" onclick="showTab('historia',document.querySelectorAll('.tab-btn')[1])">Conoce nuestra historia</button>
-      <button type="button" class="btn btn-green" aria-haspopup="dialog" aria-controls="modal" onclick="openModal()">📄 Solicitar documentos</button>
+    <div class="hero-actions">
+      <button type="button" class="btn btn-gold" data-open-tab="historia">Conoce nuestra historia</button>
+      <button type="button" class="btn btn-green" aria-haspopup="dialog" aria-controls="modal" data-open-modal>📄 Solicitar documentos</button>
     </div>
   </div>
   <div class="cbody">
-    <div class="grid g4" style="margin-bottom:2rem">
-      <div class="card" style="text-align:center;border-left:none;border-top:4px solid var(--gold)">
-        <div style="font-size:2rem;margin-bottom:.4rem">🎓</div>
-        <div style="font-size:1.8rem;font-weight:800;color:var(--navy)">1.200+</div>
-        <div style="font-size:.78rem;color:var(--gray)">Estudiantes matriculados</div>
+    <div class="grid g4 mb-2">
+      <div class="card stat-card stat-gold">
+        <div class="stat-icon">🎓</div>
+        <div class="stat-value">1.200+</div>
+        <div class="stat-label">Estudiantes matriculados</div>
       </div>
-      <div class="card" style="text-align:center;border-left:none;border-top:4px solid var(--green)">
-        <div style="font-size:2rem;margin-bottom:.4rem">🧑‍🏫</div>
-        <div style="font-size:1.8rem;font-weight:800;color:var(--navy)">38</div>
-        <div style="font-size:.78rem;color:var(--gray)">Docentes de aula</div>
+      <div class="card stat-card stat-green">
+        <div class="stat-icon">🧑‍🏫</div>
+        <div class="stat-value">38</div>
+        <div class="stat-label">Docentes de aula</div>
       </div>
-      <div class="card" style="text-align:center;border-left:none;border-top:4px solid var(--navy)">
-        <div style="font-size:2rem;margin-bottom:.4rem">📅</div>
-        <div style="font-size:1.8rem;font-weight:800;color:var(--navy)">30</div>
-        <div style="font-size:.78rem;color:var(--gray)">Años de historia</div>
+      <div class="card stat-card stat-navy">
+        <div class="stat-icon">📅</div>
+        <div class="stat-value">30</div>
+        <div class="stat-label">Años de historia</div>
       </div>
-      <div class="card" style="text-align:center;border-left:none;border-top:4px solid var(--gold)">
-        <div style="font-size:2rem;margin-bottom:.4rem">🏆</div>
-        <div style="font-size:1.8rem;font-weight:800;color:var(--navy)">A+</div>
-        <div style="font-size:.78rem;color:var(--gray)">Clasificación Pruebas Saber</div>
+      <div class="card stat-card stat-gold">
+        <div class="stat-icon">🏆</div>
+        <div class="stat-value">A+</div>
+        <div class="stat-label">Clasificación Pruebas Saber</div>
       </div>
     </div>
     <h3 class="section-title">Accesos rápidos</h3>
     <div class="grid g3">
-      <div class="card" style="cursor:pointer" onclick="openModal()"><div class="card-icon">📄</div><h3>Solicitar documentos</h3><p>Certificados, boletines, paz y salvo de forma rápida y en línea.</p></div>
-      <div class="card" style="cursor:pointer" onclick="showTab('pqrs',document.querySelectorAll('.tab-btn')[8])"><div class="card-icon">📢</div><h3>Radicar PQRS</h3><p>Peticiones, quejas, reclamos y sugerencias para mejorar nuestro servicio.</p></div>
-      <div class="card" style="cursor:pointer" onclick="showTab('boletin',document.querySelectorAll('.tab-btn')[10])"><div class="card-icon">📊</div><h3>Consultar boletín</h3><p>Revisa el informe académico de tu hijo o hija por período.</p></div>
-      <div class="card" style="cursor:pointer" onclick="showTab('noticias',document.querySelectorAll('.tab-btn')[7])"><div class="card-icon">📰</div><h3>Noticias y eventos</h3><p>Mantente al día con todo lo que sucede en nuestra institución.</p></div>
-      <div class="card" style="cursor:pointer" onclick="showTab('manual',document.querySelectorAll('.tab-btn')[9])"><div class="card-icon">📘</div><h3>Manual de convivencia</h3><p>Descarga el manual actualizado con los derechos y deberes de la comunidad.</p></div>
-      <div class="card" style="cursor:pointer" onclick="showTab('contacto',document.querySelectorAll('.tab-btn')[11])"><div class="card-icon">📞</div><h3>Contáctanos</h3><p>Dirección, teléfonos y correos institucionales.</p></div>
+      <div class="card link-card" data-open-modal><div class="card-icon">📄</div><h3>Solicitar documentos</h3><p>Certificados, boletines, paz y salvo de forma rápida y en línea.</p></div>
+      <div class="card link-card" data-open-tab="pqrs"><div class="card-icon">📢</div><h3>Radicar PQRS</h3><p>Peticiones, quejas, reclamos y sugerencias para mejorar nuestro servicio.</p></div>
+      <div class="card link-card" data-open-tab="boletin"><div class="card-icon">📊</div><h3>Consultar boletín</h3><p>Revisa el informe académico de tu hijo o hija por período.</p></div>
+      <div class="card link-card" data-open-tab="noticias"><div class="card-icon">📰</div><h3>Noticias y eventos</h3><p>Mantente al día con todo lo que sucede en nuestra institución.</p></div>
+      <div class="card link-card" data-open-tab="manual"><div class="card-icon">📘</div><h3>Manual de convivencia</h3><p>Descarga el manual actualizado con los derechos y deberes de la comunidad.</p></div>
+      <div class="card link-card" data-open-tab="contacto"><div class="card-icon">📞</div><h3>Contáctanos</h3><p>Dirección, teléfonos y correos institucionales.</p></div>
     </div>
   </div>
 </div>
@@ -333,8 +333,8 @@
     <h2>Misión Institucional</h2>
   </div>
   <div class="cbody">
-    <div class="card" style="max-width:700px;margin-bottom:2rem;padding:1.8rem;border-left-width:6px">
-      <p style="font-size:1rem;line-height:1.85;color:#203322"> 
+    <div class="card info-card">
+      <p class="info-text"> 
       <strong>La Institución Educativa Luis Carlos Galán Sarmiento</strong> es un establecimiento oficial comprometido con la formación integral de sus estudiantes, desde una perspectiva ética, inclusiva y humanista, que reconoce la educación como un proceso de construcción de sentido, pensamiento y autonomía. A través de la Pedagogía Conceptual, la institución orienta el desarrollo armónico del ser, el saber y el hacer, fortaleciendo las competencias cognitivas, socioemocionales, comunicativas y ciudadanas, en diálogo permanente con el contexto llanero del municipio de Orocué, su riqueza ambiental, cultural e histórica.
       Su misión es formar ciudadanos críticos, participativos y solidarios, capaces de comprender su realidad, transformar su entorno de manera responsable y ejercer una ciudadanía democrática basada en el respeto por la diferencia, la convivencia pacífica y el cuidado de la vida en todas sus expresiones.
       </p>
@@ -358,8 +358,8 @@
     <h2>Visión Institucional</h2>
   </div>
   <div class="cbody">
-    <div class="card" style="max-width:700px;margin-bottom:2rem;padding:1.8rem;border-left-width:6px">
-      <p style="font-size:1rem;line-height:1.85;color:#203322">Para el año <strong>2035, la Institución Educativa Luis Carlos Galán Sarmiento </strong> será reconocida como un referente educativo en el municipio de Orocué por su apuesta pedagógica centrada en el desarrollo del pensamiento, la formación ética y la construcción de proyectos de vida autónomos y comprometidos con el bien común.
+    <div class="card info-card">
+      <p class="info-text">Para el año <strong>2035, la Institución Educativa Luis Carlos Galán Sarmiento </strong> será reconocida como un referente educativo en el municipio de Orocué por su apuesta pedagógica centrada en el desarrollo del pensamiento, la formación ética y la construcción de proyectos de vida autónomos y comprometidos con el bien común.
         La institución proyectará egresados capaces de interpretar de manera reflexiva su contexto local y global, valorar la diversidad cultural, histórica y ambiental del territorio llanero, y participar activamente en la solución pacífica de los conflictos sociales y ambientales.
         En articulación con iniciativas nacionales como el proyecto Amigos del Turismo, la institución fortalecerá una cultura turística responsable, orientada al reconocimiento, la preservación y la promoción sostenible del patrimonio natural y cultural de Orocué, concibiendo el turismo como una oportunidad pedagógica, económica y social para el desarrollo del territorio.
         Desde la Pedagogía Conceptual, la institución consolidará prácticas educativas innovadoras que integren el conocimiento, la acción y la reflexión ética, formando ciudadanos que lideren procesos de transformación social con identidad, sentido de pertenencia y compromiso con su entorno.</p>
@@ -657,7 +657,7 @@
         <div class="nlist" id="news-static-list">
           <div class="news-item"><div class="nd"><div class="day">18</div><div class="mon">Jun</div></div><div class="nc"><h4>Mejores resultados en Pruebas Saber 11</h4><p>Nuestros estudiantes de grado 11 obtuvieron los mejores puntajes de los últimos cinco años, con dos estudiantes entre los mejores del departamento.</p><span class="ntag">Académico</span></div></div>
           <div class="news-item"><div class="nd"><div class="day">10</div><div class="mon">Jun</div></div><div class="nc"><h4>Apertura de matrículas 2025</h4><p>Se abre el período de matrícula para el año lectivo 2025. Consulta los requisitos en secretaría o en el menú "Solicitud de documentos".</p><span class="ntag verde">Administrativo</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">02</div><div class="mon">Jun</div></div><div class="nc"><h4>Proyecto ambiental gana reconocimiento</h4><p>"Guardianes del Agua" representará a Aguazul en la feria departamental de medio ambiente de Casanare.</p><span class="ntag" style="background:var(--navy)">Ambiental</span></div></div>
+          <div class="news-item"><div class="nd"><div class="day">02</div><div class="mon">Jun</div></div><div class="nc"><h4>Proyecto ambiental gana reconocimiento</h4><p>"Guardianes del Agua" representará a Aguazul en la feria departamental de medio ambiente de Casanare.</p><span class="ntag ntag-navy">Ambiental</span></div></div>
           <div class="news-item"><div class="nd"><div class="day">25</div><div class="mon">May</div></div><div class="nc"><h4>Equipo de robótica llega a semifinales</h4><p>El equipo "GalanBots" clasificó entre los ocho mejores equipos del torneo regional de robótica escolar.</p><span class="ntag">Tecnología</span></div></div>
         </div>
       </div>
@@ -666,7 +666,7 @@
         <div class="nlist">
           <div class="news-item"><div class="nd"><div class="day">25</div><div class="mon">Jun</div></div><div class="nc"><h4>Festival del Talento Estudiantil</h4><p>Muestra cultural y artística de todos los grados. Entrada libre para toda la comunidad. Lugar: patio central, 8 am.</p><span class="ntag verde">Cultural</span></div></div>
           <div class="news-item"><div class="nd"><div class="day">05</div><div class="mon">Jul</div></div><div class="nc"><h4>Entrega de boletines — Período 2</h4><p>Jornada de entrega de informes académicos del segundo período. Presencia obligatoria de padres y acudientes.</p><span class="ntag">Académico</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">20</div><div class="mon">Jul</div></div><div class="nc"><h4>Izada de bandera — Independencia</h4><p>Acto cívico en honor al 20 de julio. Participación de toda la comunidad educativa. Hora: 7:30 am.</p><span class="ntag" style="background:var(--red)">Cívico</span></div></div>
+          <div class="news-item"><div class="nd"><div class="day">20</div><div class="mon">Jul</div></div><div class="nc"><h4>Izada de bandera — Independencia</h4><p>Acto cívico en honor al 20 de julio. Participación de toda la comunidad educativa. Hora: 7:30 am.</p><span class="ntag ntag-red">Cívico</span></div></div>
           <div class="news-item"><div class="nd"><div class="day">10</div><div class="mon">Ago</div></div><div class="nc"><h4>Feria de Proyectos 2024</h4><p>Exhibición de proyectos de investigación de los grados 8° a 11°. Jurado externo e invitados especiales de la Alcaldía.</p><span class="ntag">Investigación</span></div></div>
         </div>
       </div>
@@ -722,12 +722,12 @@
   <div class="cbody">
     <h3 class="section-title">Tipo de solicitud</h3>
     <div class="pqrs-types" id="pqrs-types">
-      <button type="button" class="ptype" aria-pressed="false" onclick="selPQRS(this,'Petición')"><div class="pi">📝</div><h4>Petición</h4><p>Solicitudes de información o trámites</p></button>
-      <button type="button" class="ptype" aria-pressed="false" onclick="selPQRS(this,'Queja')"><div class="pi">⚠️</div><h4>Queja</h4><p>Inconformidades con el servicio</p></button>
-      <button type="button" class="ptype" aria-pressed="false" onclick="selPQRS(this,'Reclamo')"><div class="pi">❗</div><h4>Reclamo</h4><p>Corrección de situaciones que afectan derechos</p></button>
-      <button type="button" class="ptype" aria-pressed="false" onclick="selPQRS(this,'Sugerencia')"><div class="pi">💡</div><h4>Sugerencia</h4><p>Propuestas de mejora</p></button>
+      <button type="button" class="ptype" aria-pressed="false" data-sel-pqrs="Petición"><div class="pi">📝</div><h4>Petición</h4><p>Solicitudes de información o trámites</p></button>
+      <button type="button" class="ptype" aria-pressed="false" data-sel-pqrs="Queja"><div class="pi">⚠️</div><h4>Queja</h4><p>Inconformidades con el servicio</p></button>
+      <button type="button" class="ptype" aria-pressed="false" data-sel-pqrs="Reclamo"><div class="pi">❗</div><h4>Reclamo</h4><p>Corrección de situaciones que afectan derechos</p></button>
+      <button type="button" class="ptype" aria-pressed="false" data-sel-pqrs="Sugerencia"><div class="pi">💡</div><h4>Sugerencia</h4><p>Propuestas de mejora</p></button>
     </div>
-    <form class="form-wrap" id="pqrs-form" onsubmit="submitPQRS(event)">
+    <form class="form-wrap" id="pqrs-form">
       <div class="fr"><label for="pqrs-name">Nombre completo</label><input id="pqrs-name" name="name" type="text" placeholder="Tu nombre y apellidos" autocomplete="name" required /></div>
       <div class="row2">
         <div class="fr"><label for="pqrs-email">Correo electrónico</label><input id="pqrs-email" name="email" type="email" placeholder="correo@ejemplo.com" autocomplete="email" required /></div>
@@ -737,7 +737,7 @@
         <label for="pqrs-relationship">Relación con la institución</label>
         <select id="pqrs-relationship" name="relationship" required><option value="">— Selecciona —</option><option>Estudiante</option><option>Padre/madre de familia</option><option>Docente</option><option>Egresado</option><option>Comunidad en general</option></select>
       </div>
-      <div class="fr"><label for="pqrs-tipo">Tipo de solicitud</label><input type="text" id="pqrs-tipo" name="requestType" readonly aria-required="true" placeholder="Selecciona arriba el tipo..." style="background:#f0f2f5"/></div>
+      <div class="fr"><label for="pqrs-tipo">Tipo de solicitud</label><input type="text" id="pqrs-tipo" name="requestType" readonly aria-required="true" placeholder="Selecciona arriba el tipo..."/></div>
       <div class="fr"><label for="pqrs-description">Descripción detallada</label><textarea id="pqrs-description" name="description" required placeholder="Describe con detalle tu petición, queja, reclamo o sugerencia..."></textarea></div>
       <div class="request-trap" aria-hidden="true">
         <label for="pqrs-website">Deja este campo vacío</label>
@@ -766,9 +766,9 @@
     <p>El marco de derechos, deberes y compromisos que regula nuestra vida en comunidad.</p>
   </div>
   <div class="cbody">
-    <div style="background:#f0faf4;border:1.5px solid var(--green);border-radius:var(--r);padding:1.2rem 1.5rem;margin-bottom:1.5rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem">
-      <div><p style="font-weight:700;color:var(--green);margin-bottom:.2rem">📘 Manual de Convivencia 2025</p><p style="font-size:.82rem;color:var(--gray)">Versión actualizada y aprobada por el Consejo Directivo —  2025</p></div>
-      <a class="btn-descarga-manual" id="btn-manual-download" href="manual convivencia/Manual de Convivencia.docx" download="Manual_de_Convivencia_LUCAGASA.docx" onclick="descargarManual(this)"> 
+    <div class="manual-header">
+      <div><p class="mh-title">📘 Manual de Convivencia 2025</p><p class="mh-sub">Versión actualizada y aprobada por el Consejo Directivo —  2025</p></div>
+      <a class="btn-descarga-manual" id="btn-manual-download" href="manual convivencia/Manual de Convivencia.docx" download="Manual_de_Convivencia_LUCAGASA.docx"> 
       <span class="dl-icon">⬇</span>
         <span class="dl-text">Descargar Manual de Convivencia</span>
       </a>
@@ -837,8 +837,8 @@
     <p>Conozca como interpretar nuestro Boletín</p>
   </div>
   <div class="cbody">
-    <form class="form-wrap" id="boletin-form" style="margin-bottom:2rem">
-      <p style="font-size:.88rem;color:var(--gray);margin-bottom:1.2rem">Ingrese los datos del estudiante para solicitar su boletín de notas al correo institucional.</p>
+    <form class="form-wrap mb-2" id="boletin-form">
+      <p class="form-note">Ingrese los datos del estudiante para solicitar su boletín de notas al correo institucional.</p>
       <div class="fr"><label for="boletin-name">Nombre del estudiante</label><input id="boletin-name" name="studentName" type="text" maxlength="120" required placeholder="Nombre y apellidos"/></div>
       <div class="row2">
         <div class="fr"><label for="boletin-doc-type">Tipo de documento</label><select id="boletin-doc-type" name="studentDocumentType" required><option value="">— Selecciona —</option><option>Tarjeta de Identidad</option><option>Registro Civil</option><option>Cédula de Ciudadanía</option></select></div>
@@ -880,7 +880,7 @@
       <div class="cinfo"><div class="ci-icon">📍</div><h4>Dirección</h4><p>CALLE 5 NO 10D-27, Barrio La Manga<br>Orocué, Casanare, Colombia<br>Código postal:853050 </p></div>
      <div class="cinfo"><div class="ci-icon">📞</div><h4>Teléfonos y Sedes</h4><p>Teléfono principal: <strong>3507696725</strong><br>Teléfono alterno: <strong>320 8424907</strong></p><p>Sedes: Campo Alegre · La Esmeralda · Guariamena · Cravo Sur · La Pradera · La Reforma · Cumaco</p></div>
       <div class="cinfo"><div class="ci-icon">✉️</div><h4>Correo institucional</h4><a href="mailto:luiscarlosgalan@sedcasanare.gov.co">luiscarlosgalan@sedcasanare.gov.co</a> <h4>Correo Notificaciones Judiciales</h4><a href="mailto:secretaria@lucagasa.edu.co">secretaria@lucagasa.edu.co</a> <h4>Correo Privativo</h4> <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a></div>
-      <div class="cinfo"><div class="ci-icon">🕐</div><h4>Horarios de atención</h4><p>Lunes a viernes:<br>8:00 am — 12:00 m <br> 2:00 pm — 5:00 pm </p><p style="margin-top:.4rem"></p></div>
+      <div class="cinfo"><div class="ci-icon">🕐</div><h4>Horarios de atención</h4><p>Lunes a viernes:<br>8:00 am — 12:00 m <br> 2:00 pm — 5:00 pm </p></div>
       <div class="cinfo">
   <div class="ci-icon">🌐</div>
   <h4>Sitio web y redes</h4>
@@ -891,7 +891,7 @@
       <div class="cinfo"><div class="ci-icon">🏛️</div><h4>Datos institucionales</h4><p>Código DANE:185230001090</p><p>NIT:844002343-2 </p><p>Resolución de aprobación:<br>No. 0234 de 2003</p><p>Secretaría de Educación de Casanare</p></div>
     </div>
     <div id="map" class="map-container"> <h4>Institución Educativa Luis Carlos Galán Sarmiento</h4>
-      <iframe title="Mapa de ubicación de la institución" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d7951.790377741152!2d-71.34745212189816!3d4.788019475819566!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8e132d2a5ac72555%3A0x7ea69752a0deee15!2sI.E.%20Luis%20Carlos%20Gal%C3%A1n%20Sarmiento!5e0!3m2!1ses-419!2sco!4v1785375281099!5m2!1ses-419!2sco" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <iframe title="Mapa de ubicación de la institución" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d7951.790377741152!2d-71.34745212189816!3d4.788019475819566!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8e132d2a5ac72555%3A0x7ea69752a0deee15!2sI.E.%20Luis%20Carlos%20Gal%C3%A1n%20Sarmiento!5e0!3m2!1ses-419!2sco!4v1785375281099!5m2!1ses-419!2sco" width="600" height="450" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </div>
     <section class="resource-links" aria-labelledby="recursos-title">
       <h3 class="section-title" id="recursos-title">Enlaces y descargas</h3>
@@ -902,9 +902,9 @@
         <a class="resource-card" href="https://www.icfes.gov.co/" target="_blank" rel="noopener noreferrer"><span>📝</span><strong>ICFES</strong><small>Pruebas Saber y resultados</small></a>
       </div>
     </section>
-    <div style="margin-top:2rem">
+    <div class="mt-2">
       <h3 class="section-title">Envíanos un mensaje</h3>
-      <form class="form-wrap" id="contact-form" onsubmit="submitContact(event)">
+      <form class="form-wrap" id="contact-form">
         <div class="row2">
           <div class="fr"><label for="contact-name">Nombre completo</label><input id="contact-name" name="name" type="text" placeholder="Tu nombre" autocomplete="name" required /></div>
           <div class="fr"><label for="contact-email">Correo electrónico</label><input id="contact-email" name="email" type="email" placeholder="tucorreo@email.com" autocomplete="email" required /></div>
@@ -935,16 +935,16 @@
 </footer>
 
 <!-- ═══════════════ MODAL SOLICITUD ═══════════════ -->
-<div class="modal-overlay" id="modal-overlay" role="presentation" aria-hidden="true" onclick="closeIfBack(event)">
+<div class="modal-overlay" id="modal-overlay" role="presentation" aria-hidden="true">
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-header">
       <h3 id="modal-title">📄 Solicitud de Documentos</h3>
-      <button type="button" class="modal-close" aria-label="Cerrar ventana" onclick="closeModal()">✕</button>
+      <button type="button" class="modal-close" aria-label="Cerrar ventana">✕</button>
     </div>
     <div class="modal-body" id="modal-body"><!-- content injected --></div>
   </div>
 </div>
 
-<script src="scripts.js?v=16"></script>
+<script src="scripts.js?v=17"></script>
 </body>
 </html>

@@ -1711,6 +1711,31 @@ document.getElementById('news-search-input')?.addEventListener('input', filterNe
 
 document.getElementById('footer-year').textContent = String(new Date().getFullYear());
 
+// ======================================================
+// WIRING DE EVENTOS (CSP estricta: sin 'unsafe-inline')
+// Todos los manejadores se registran desde el script externo.
+// ======================================================
+document.getElementById('nav-prev')?.addEventListener('click', () => scrollNav(-1));
+document.getElementById('nav-next')?.addEventListener('click', () => scrollNav(1));
+document.querySelectorAll('.tab-btn').forEach(button => {
+    button.addEventListener('click', () => showTab(button.dataset.tab));
+});
+document.querySelectorAll('[data-open-modal]').forEach(button => {
+    button.addEventListener('click', () => openModal());
+});
+document.querySelectorAll('[data-open-tab]').forEach(button => {
+    button.addEventListener('click', () => showTab(button.dataset.openTab));
+});
+document.querySelectorAll('.ptype').forEach(button => {
+    button.addEventListener('click', () => selPQRS(button, button.dataset.selPqrs));
+});
+document.getElementById('btn-manual-download')?.addEventListener('click', event => descargarManual(event.currentTarget));
+const modalOverlayElement = document.getElementById('modal-overlay');
+if (modalOverlayElement) modalOverlayElement.addEventListener('click', closeIfBack);
+document.querySelector('.modal-close')?.addEventListener('click', closeModal);
+document.getElementById('pqrs-form')?.addEventListener('submit', submitPQRS);
+document.getElementById('contact-form')?.addEventListener('submit', submitContact);
+
 window.addEventListener('DOMContentLoaded', () => {
     initializeGallery();
     loadPublicNews();
