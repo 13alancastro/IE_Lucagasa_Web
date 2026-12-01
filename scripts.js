@@ -1735,6 +1735,12 @@ if (modalOverlayElement) modalOverlayElement.addEventListener('click', closeIfBa
 document.querySelector('.modal-close')?.addEventListener('click', closeModal);
 document.getElementById('pqrs-form')?.addEventListener('submit', submitPQRS);
 document.getElementById('contact-form')?.addEventListener('submit', submitContact);
+document.getElementById('radicado-cta')?.addEventListener('click', () => {
+    const input = document.getElementById('radicado-input');
+    if (!input) return;
+    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    input.focus();
+});
 
 window.addEventListener('DOMContentLoaded', () => {
     initializeGallery();
