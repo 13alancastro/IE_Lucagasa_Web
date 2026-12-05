@@ -83,6 +83,7 @@ function selPQRS(el, tipo) {
 // ======================================================
 
 let modalReturnFocus = null;
+let paymentConfig = null;
 
 function validateRequestStep(step) {
     const form = document.getElementById('document-request-form');
@@ -92,26 +93,32 @@ function validateRequestStep(step) {
     if (!section) return false;
 
     section.querySelectorAll('[required]').forEach(field => {
+        if (field.closest('[hidden]')) return;
         const error = field.parentElement?.querySelector('.field-error');
         let message = '';
         if (field.type === 'checkbox') {
             if (!field.checked) message = 'Debes autorizar el tratamiento de tus datos.';
         } else if (!field.value.trim()) {
-            message = 'Este campo es obligatorio.';
+            if (field.id === 'request-student-grade') {
+                message = 'Selecciona el curso.';
+            } else if (field.id === 'request-payment-method') {
+                message = 'Selecciona el medio de pago: Wompi o PSE.';
+            } else {
+                message = 'Este campo es obligatorio.';
+            }
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(field.value)) {
             message = 'Escribe un correo electrónico válido.';
         } else if (field.id === 'request-document-number' || field.id === 'request-student-doc-number') {
             if (!documentNumberEsValido(field.value)) {
                 message = 'Escribe entre 6 y 12 dígitos, sin puntos ni espacios.';
             }
+        } else if (field.id === 'request-student-phone') {
+            if (!/^\d{10}$/.test(field.value)) {
+                message = 'Escribe un número de celular de 10 dígitos.';
+            }
         } else if (field.id === 'request-school-year') {
-            const isAcademic = form.querySelector('#request-document')?.value === 'Certificado Académico';
-            if (isAcademic) {
-                if (!field.value.trim() || field.value.trim().length > 60) {
-                    message = 'Selecciona el grado sobre el cual se va a solicitar el certificado académico, desde grado preescolar hasta grado once.';
-                }
-            } else if (!/^\d{4}$/.test(field.value) || Number(field.value) < 2000 || Number(field.value) > 2100) {
-                message = 'Escribe un año escolar válido (4 dígitos).';
+            if (!/^\d{4}$/.test(field.value) || Number(field.value) < 2000 || Number(field.value) > 2100) {
+                message = 'Escribe un año escolar válido de 4 dígitos.';
             }
         }
         if (error) error.textContent = message;
@@ -132,7 +139,7 @@ function showRequestStep(form, step) {
     form.querySelector(`.form-step[data-step="${step}"] input:not([tabindex="-1"])`)?.focus();
 }
 
-function openModal() {
+function openModal(options = {}) {
     const overlay = document.getElementById('modal-overlay');
     const body = document.getElementById('modal-body');
     if (!overlay || !body) return;
@@ -143,11 +150,10 @@ function openModal() {
       <span class="form-progress-step current"></span>
       <span class="form-progress-step"></span>
       <span class="form-progress-step"></span>
-      <span class="form-progress-step"></span>
     </div>
 
     <section class="form-step" data-step="1">
-      <p class="form-step-hint">Paso 1 de 4 · Documento solicitado y solicitante</p>
+      <p class="form-step-hint">Paso 1 de 3 · Documento solicitado</p>
       <div class="fr">
         <label for="request-document">Documento requerido</label>
         <select id="request-document" name="document" required>
@@ -165,86 +171,85 @@ function openModal() {
           <li>Boletín de Notas: <strong>$6.000</strong></li>
           <li>Diploma: <strong>$50.000</strong></li>
         </ul>
-        <p class="payment-bank">${BANK_DETAILS}</p>
+        <p class="payment-bank">Pago en línea con Wompi o PSE.</p>
         <p id="request-price" class="payment-selected" aria-live="polite">Selecciona un documento para ver su valor.</p>
-      </div>
-      <div class="fr">
-        <label for="request-name">Nombre completo del solicitante</label>
-        <input id="request-name" name="name" type="text" maxlength="120" placeholder="Ej.: Juan Pérez" autocomplete="name" required />
-        <span class="field-error" aria-live="polite"></span>
-      </div>
-      <div class="row2">
-        <div class="fr">
-          <label for="request-document-type">Tipo de documento</label>
-          <select id="request-document-type" name="documentType" required>
-            <option value="">Selecciona una opción</option>
-            <option value="Cédula de Ciudadanía">Cédula de Ciudadanía</option>
-            <option value="Cédula de Extranjería">Cédula de Extranjería</option>
-          </select>
-          <span class="field-error" aria-live="polite"></span>
-        </div>
-        <div class="fr">
-          <label for="request-document-number">Número de documento</label>
-          <input id="request-document-number" name="documentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="Ej.: 12345678" required />
-          <span class="field-error" aria-live="polite"></span>
-        </div>
       </div>
       <div class="form-step-actions"><button class="btn btn-navy" type="button" data-next="2">Continuar →</button></div>
     </section>
 
     <section class="form-step" data-step="2" hidden>
-      <p class="form-step-hint" id="request-student-hint">Paso 2 de 4 · Datos del estudiante</p>
+      <p class="form-step-hint" id="request-student-hint">Paso 2 de 3 · Datos de quien recibe los documentos</p>
       <div class="fr">
-        <label for="request-student-name">Nombre completo del estudiante</label>
-        <input id="request-student-name" name="studentName" type="text" maxlength="120" placeholder="Ej.: Juan Pérez López" autocomplete="off" required />
+        <label for="request-student-name">Nombre completo</label>
+        <input id="request-student-name" name="studentName" type="text" maxlength="120" placeholder="Nombre y apellidos" autocomplete="name" required />
         <span class="field-error" aria-live="polite"></span>
       </div>
       <div class="row2">
         <div class="fr">
-          <label for="request-student-doc-type">Tipo de documento del estudiante</label>
+          <label for="request-student-doc-type">Tipo de documento</label>
           <select id="request-student-doc-type" name="studentDocumentType" required>
             <option value="">Selecciona una opción</option>
-            <option value="Cédula de Ciudadanía">Cédula de Ciudadanía</option>
-            <option value="Tarjeta de Identidad">Tarjeta de Identidad</option>
             <option value="Registro Civil">Registro Civil</option>
+            <option value="Tarjeta de Identidad">Tarjeta de Identidad</option>
+            <option value="Cédula de Ciudadanía">Cédula de Ciudadanía</option>
           </select>
           <span class="field-error" aria-live="polite"></span>
         </div>
         <div class="fr">
-          <label for="request-student-doc-number">Número de documento del estudiante</label>
+          <label for="request-student-doc-number">Número de documento</label>
           <input id="request-student-doc-number" name="studentDocumentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="Solo números" required />
           <span class="field-error" aria-live="polite"></span>
         </div>
       </div>
+      <div class="fr">
+        <label for="request-student-grade" id="request-student-grade-label">Curso del cual desea solicitar el documento</label>
+        <select id="request-student-grade" name="studentGrade" required>
+          <option value="">Selecciona el curso</option>
+          <option value="Preescolar">Preescolar</option>
+          <option value="Primero">Primero</option>
+          <option value="Segundo">Segundo</option>
+          <option value="Tercero">Tercero</option>
+          <option value="Cuarto">Cuarto</option>
+          <option value="Quinto">Quinto</option>
+          <option value="Sexto">Sexto</option>
+          <option value="Séptimo">Séptimo</option>
+          <option value="Octavo">Octavo</option>
+          <option value="Noveno">Noveno</option>
+          <option value="Décimo">Décimo</option>
+          <option value="Once">Once</option>
+          <option value="Aceleración del Aprendizaje">Aceleración del Aprendizaje</option>
+        </select>
+        <span class="field-error" aria-live="polite"></span>
+      </div>
       <div class="row2">
-        <div class="fr" id="request-grade-field">
-          <label for="request-student-grade">Grado</label>
-          <select id="request-student-grade" name="studentGrade" required>
-            <option value="">Selecciona un grado</option>
-            <option value="Preescolar">Preescolar</option>
-            <option value="1°">1°</option><option value="2°">2°</option><option value="3°">3°</option>
-            <option value="4°">4°</option><option value="5°">5°</option><option value="6°">6°</option>
-            <option value="7°">7°</option><option value="8°">8°</option><option value="9°">9°</option>
-            <option value="10°">10°</option><option value="11°">11°</option>
-          </select>
+        <div class="fr">
+          <label for="request-email">Correo electrónico</label>
+          <input id="request-email" name="email" type="email" maxlength="254" placeholder="correo@ejemplo.com" autocomplete="email" required />
           <span class="field-error" aria-live="polite"></span>
         </div>
-        <div class="fr" id="request-year-field">
-          <label for="request-school-year" id="request-school-year-label">Año escolar</label>
-          <input id="request-school-year" name="schoolYear" type="text" maxlength="60" placeholder="Ej.: 2026" required />
+        <div class="fr">
+          <label for="request-student-phone">Teléfono móvil</label>
+          <input id="request-student-phone" name="studentPhone" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="tel" placeholder="Ej.: 3001234567" required />
           <span class="field-error" aria-live="polite"></span>
         </div>
       </div>
-      <div class="fr" id="request-bulletin-field" hidden>
-        <label for="request-bulletin-period">Período del boletín</label>
-        <select id="request-bulletin-period" name="bulletinPeriod">
-          <option value="">Selecciona el período</option>
-          <option value="Primer período">Primer período</option>
-          <option value="Segundo período">Segundo período</option>
-          <option value="Tercer período">Tercer período</option>
-          <option value="Cuarto período">Cuarto período</option>
-        </select>
-        <span class="field-error" aria-live="polite"></span>
+      <div class="row2" id="request-bulletin-field" hidden>
+        <div class="fr">
+          <label for="request-school-year">Año escolar</label>
+          <input id="request-school-year" name="schoolYear" type="number" min="2000" max="2100" placeholder="Ej.: 2026" />
+          <span class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="fr">
+          <label for="request-bulletin-period">Período del boletín</label>
+          <select id="request-bulletin-period" name="bulletinPeriod">
+            <option value="">Selecciona el período</option>
+            <option value="Primer período">Primer período</option>
+            <option value="Segundo período">Segundo período</option>
+            <option value="Tercer período">Tercer período</option>
+            <option value="Cuarto período">Cuarto período</option>
+          </select>
+          <span class="field-error" aria-live="polite"></span>
+        </div>
       </div>
       <div class="form-step-actions">
         <button class="btn btn-navy" type="button" data-back="1">← Atrás</button>
@@ -253,51 +258,37 @@ function openModal() {
     </section>
 
     <section class="form-step" data-step="3" hidden>
-      <p class="form-step-hint">Paso 3 de 4 · Correo de entrega y pago</p>
-      <div class="fr">
-        <label for="request-email">Correo donde deseas recibir el documento</label>
-        <input id="request-email" name="email" type="email" maxlength="254" placeholder="correo@ejemplo.com" autocomplete="email" required />
-        <span class="field-error" aria-live="polite"></span>
-      </div>
+      <p class="form-step-hint">Paso 3 de 3 · Pago en línea</p>
       <div class="payment-note">
-        <p class="payment-title">💳 Realiza el pago para continuar</p>
-        <p class="payment-bank">${BANK_DETAILS}</p>
-        <p class="payment-selected">El valor del documento se mostró en el paso 1. Conserva el comprobante para presentarlo en secretaría.</p>
+        <p class="payment-title">💳 Selecciona el medio de pago</p>
+        <p class="payment-bank">Serás dirigido a la pasarela segura de Wompi para completar el pago.</p>
+        <p class="payment-selected">Tiempo estimado de respuesta: 3 días hábiles después de confirmado el pago.</p>
       </div>
       <div class="fr">
-        <label for="request-payment-reference">Número de comprobante (opcional)</label>
-        <input id="request-payment-reference" name="paymentReference" type="text" maxlength="80" autocomplete="off" placeholder="Ej.: 123456" />
+        <input id="request-payment-method" name="paymentMethod" type="hidden" required />
         <span class="field-error" aria-live="polite"></span>
       </div>
-      <div class="request-consent-row">
-        <input id="request-payment-confirmed" name="paymentConfirmed" type="checkbox" required />
-        <label for="request-payment-confirmed">Confirmo que realicé el pago en la cuenta bancaria indicada.</label>
-        <span class="field-error" aria-live="polite"></span>
+      <div class="payment-methods">
+        <button type="button" class="btn btn-navy payment-method" data-payment-method="wompi" aria-pressed="false">💳 Wompi</button>
+        <button type="button" class="btn btn-navy payment-method" data-payment-method="pse" aria-pressed="false">🏦 PSE</button>
       </div>
-      <div class="form-step-actions">
-        <button class="btn btn-navy" type="button" data-back="2">← Atrás</button>
-        <button class="btn btn-navy" type="button" data-next="4">Continuar →</button>
-      </div>
-    </section>
-
-    <section class="form-step" data-step="4" hidden>
-      <p class="form-step-hint">Paso 4 de 4 · Autorización y envío · Tiempo estimado de respuesta: 3 días hábiles</p>
-      <div class="payment-reminder">Realiza el pago en ${BANK_DETAILS} y presenta el comprobante en secretaría cuando retires tu documento.</div>
-      <div class="fr captcha-block">
-        <label for="request-captcha">Verificación de seguridad</label>
-        <img id="request-captcha-image" class="captcha-image" alt="Código de verificación" />
-        <input id="request-captcha" name="captchaAnswer" type="text" maxlength="4" autocomplete="off" placeholder="Escribe los 4 caracteres" style="text-transform:uppercase" required />
-        <input id="request-captcha-token" name="captchaToken" type="hidden" />
-        <button type="button" id="request-captcha-refresh" class="btn btn-navy">↻ Cambiar código</button>
-        <span class="field-error" aria-live="polite"></span>
-      </div>
-      <div class="request-privacy-note">
-      Al enviar, la información de este formulario se remite al correo institucional <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>. Los datos se usarán para gestionar la solicitud y responder al correo indicado; la solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a esa misma dirección.
-      </div>
-      <div class="request-consent-row">
-        <input id="request-consent" name="consent" type="checkbox" required />
-        <label for="request-consent">Autorizo el tratamiento de mis datos personales para atender esta solicitud y conozco el aviso de privacidad anterior.</label>
-        <span class="field-error" aria-live="polite"></span>
+      <div id="request-payment-details" hidden>
+        <div class="fr captcha-block">
+          <label for="request-captcha">Verificación de seguridad</label>
+          <img id="request-captcha-image" class="captcha-image" alt="Código de verificación" />
+          <input id="request-captcha" name="captchaAnswer" type="text" maxlength="4" autocomplete="off" placeholder="Escribe los 4 caracteres" class="captcha-input" required />
+          <input id="request-captcha-token" name="captchaToken" type="hidden" />
+          <button type="button" id="request-captcha-refresh" class="btn btn-navy">↻ Cambiar código</button>
+          <span class="field-error" aria-live="polite"></span>
+        </div>
+        <div class="request-privacy-note">
+        Al enviar, la información de este formulario se remite al correo institucional <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>. Los datos se usarán para gestionar la solicitud y responder al correo indicado; la solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a esa misma dirección.
+        </div>
+        <div class="request-consent-row">
+          <input id="request-consent" name="consent" type="checkbox" required />
+          <label for="request-consent">Autorizo el tratamiento de mis datos personales para atender esta solicitud y conozco el aviso de privacidad anterior.</label>
+          <span class="field-error" aria-live="polite"></span>
+        </div>
       </div>
       <div class="request-trap" aria-hidden="true">
         <label for="request-website">Deja este campo vacío</label>
@@ -305,8 +296,8 @@ function openModal() {
       </div>
       <p id="request-status" class="request-status" role="status" aria-live="polite"></p>
       <div class="form-step-actions">
-        <button class="btn btn-navy" type="button" data-back="3">← Atrás</button>
-        <button class="btn btn-green" id="request-submit" type="submit">Enviar solicitud</button>
+        <button class="btn btn-navy" type="button" data-back="2">← Atrás</button>
+        <button class="btn btn-green" id="request-submit" type="submit">Ir a pagar</button>
       </div>
     </section>
   </form>`;
@@ -322,10 +313,15 @@ function openModal() {
         }
         const back = event.target.closest('[data-back]');
         if (back) showRequestStep(form, Number(back.dataset.back));
+        const methodButton = event.target.closest('[data-payment-method]');
+        if (methodButton) selectPaymentMethod(form, methodButton.dataset.paymentMethod);
     });
     form?.addEventListener('input', event => {
         if (event.target.id === 'request-document-number' || event.target.id === 'request-student-doc-number') {
             event.target.value = event.target.value.replace(/\D/g, '').slice(0, 12);
+        }
+        if (event.target.id === 'request-student-phone') {
+            event.target.value = event.target.value.replace(/\D/g, '').slice(0, 10);
         }
         const error = event.target.parentElement?.querySelector('.field-error');
         if (error) error.textContent = '';
@@ -344,8 +340,12 @@ function openModal() {
         updatePrice();
         configureStudentFields();
     });
+    const requestedDocument = typeof options.document === 'string' ? options.document : '';
+    if (requestedDocument && documentSelect) documentSelect.value = requestedDocument;
     updatePrice();
     configureStudentFields();
+    configurePaymentStep(form);
+    loadPaymentConfig();
     form?.querySelector('#request-captcha-refresh')?.addEventListener('click', refreshDocumentCaptcha);
     refreshDocumentCaptcha();
 
@@ -357,23 +357,29 @@ function openModal() {
 async function submitDocumentRequest(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    if (!validateRequestStep(3)) return;
     const status = form.querySelector('#request-status');
     const submitButton = form.querySelector('#request-submit');
     const formData = new FormData(form);
+    const studentName = formData.get('studentName');
+    const studentDocumentType = formData.get('studentDocumentType');
+    const studentDocumentNumber = formData.get('studentDocumentNumber');
+    const document = formData.get('document');
+    const isBulletin = document === 'Boletín de Notas';
     const payload = {
-        name: formData.get('name'),
-        documentType: formData.get('documentType'),
-        documentNumber: formData.get('documentNumber'),
-        studentName: formData.get('studentName'),
-        studentDocumentType: formData.get('studentDocumentType'),
-        studentDocumentNumber: formData.get('studentDocumentNumber'),
+        name: studentName,
+        documentType: studentDocumentType,
+        documentNumber: studentDocumentNumber,
+        studentName,
+        studentDocumentType,
+        studentDocumentNumber,
         studentGrade: formData.get('studentGrade'),
-        schoolYear: formData.get('schoolYear'),
-        bulletinPeriod: formData.get('bulletinPeriod'),
-        document: formData.get('document'),
+        studentPhone: formData.get('studentPhone'),
+        schoolYear: isBulletin ? formData.get('schoolYear') : '',
+        bulletinPeriod: isBulletin ? formData.get('bulletinPeriod') : '',
+        document,
         email: formData.get('email'),
-        paymentReference: formData.get('paymentReference'),
-        paymentConfirmed: formData.get('paymentConfirmed') === 'on',
+        paymentMethod: formData.get('paymentMethod'),
         consent: formData.get('consent') === 'on',
         website: formData.get('website'),
         captchaToken: formData.get('captchaToken'),
@@ -400,6 +406,16 @@ async function submitDocumentRequest(event) {
         }
 
         const codigo = result.id ? String(result.id).slice(0, 8).toUpperCase() : 'N/A';
+        const configuredLink = paymentConfig?.links?.[payload.document]?.[payload.paymentMethod];
+        const paymentLink = typeof configuredLink === 'string' && /^https?:\/\//i.test(configuredLink)
+            ? configuredLink
+            : '';
+        if (paymentLink) {
+            status.textContent = `Solicitud ${codigo} registrada. Redirigiendo a la pasarela de pago…`;
+            status.classList.remove('is-error');
+            window.location.assign(paymentLink);
+            return;
+        }
         status.textContent = '';
         const badge = document.createElement('span');
         badge.className = 'request-code';
@@ -407,15 +423,14 @@ async function submitDocumentRequest(event) {
         status.appendChild(badge);
         const success = document.createElement('strong');
         success.className = 'request-success';
-        success.textContent = 'Tu formulario ha sido enviado con éxito';
+        success.textContent = 'Solicitud registrada con éxito';
         status.appendChild(success);
         status.appendChild(document.createElement('br'));
-        status.appendChild(document.createTextNode(result.emailSent
-            ? 'Notificación enviada al correo de la institución. Tiempo estimado de respuesta: 3 días hábiles.'
-            : 'El aviso por correo no pudo enviarse. Comunícate con secretaría para confirmar su recepción.'));
+        status.appendChild(document.createTextNode('El enlace de pago aún no está configurado. La institución se comunicará contigo para completar el pago.'));
         form.reset();
         showRequestStep(form, 1);
         configureStudentFields();
+        configurePaymentStep(form);
         const select = form.querySelector('#request-document');
         const label = form.querySelector('#request-price');
         if (select && label) {
@@ -595,7 +610,7 @@ async function submitBoletin(event) {
     }
 }
 
-document.getElementById('boletin-submit')?.addEventListener('click', () => openModal());
+document.getElementById('boletin-submit')?.addEventListener('click', () => openModal({ document: 'Boletín de Notas' }));
 
 async function consultarRadicado() {
     const input = document.getElementById('radicado-input');
@@ -699,7 +714,6 @@ const DOCUMENT_PRICES = Object.freeze({
     'Boletín de Notas': 6000,
     'Diploma': 50000
 });
-const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
 
 function formatPrice(value) {
     return '$' + new Intl.NumberFormat('es-CO').format(value);
@@ -709,56 +723,84 @@ function documentNumberEsValido(numero) {
     return /^\d{6,12}$/.test(numero);
 }
 
+async function loadPaymentConfig() {
+    try {
+        const response = await fetch(API_BASE + '/api/payment-config');
+        if (!response.ok) return;
+        const data = await response.json();
+        paymentConfig = data && typeof data === 'object' ? data : null;
+    } catch {
+        paymentConfig = null;
+    }
+}
+
+function selectPaymentMethod(form, method) {
+    const input = form.querySelector('#request-payment-method');
+    const details = form.querySelector('#request-payment-details');
+    if (!input || !['wompi', 'pse'].includes(method)) return;
+    input.value = method;
+    form.querySelectorAll('[data-payment-method]').forEach(button => {
+        const active = button.dataset.paymentMethod === method;
+        button.classList.toggle('is-selected', active);
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (details) details.hidden = false;
+    const error = input.parentElement?.querySelector('.field-error');
+    if (error) error.textContent = '';
+}
+
+function configurePaymentStep(form) {
+    const input = form.querySelector('#request-payment-method');
+    const details = form.querySelector('#request-payment-details');
+    if (input) input.value = '';
+    form.querySelectorAll('[data-payment-method]').forEach(button => {
+        button.classList.remove('is-selected');
+        button.setAttribute('aria-pressed', 'false');
+    });
+    if (details) details.hidden = true;
+}
+
 function configureStudentFields() {
     const form = document.getElementById('document-request-form');
     if (!form) return;
     const documentSelect = form.querySelector('#request-document');
     const typeSelect = form.querySelector('#request-student-doc-type');
-    const gradeField = form.querySelector('#request-grade-field');
-    const gradeSelect = form.querySelector('#request-student-grade');
-    const yearInput = form.querySelector('#request-school-year');
-    const yearLabel = form.querySelector('#request-school-year-label');
+    const gradeLabel = form.querySelector('#request-student-grade-label');
     const hint = form.querySelector('#request-student-hint');
     const bulletinField = form.querySelector('#request-bulletin-field');
     const bulletinSelect = form.querySelector('#request-bulletin-period');
-    if (!documentSelect || !typeSelect || !yearInput) return;
+    const yearInput = form.querySelector('#request-school-year');
+    if (!documentSelect || !typeSelect) return;
 
     const isBulletin = documentSelect.value === 'Boletín de Notas';
     const isAcademic = documentSelect.value === 'Certificado Académico';
-    const allowed = isAcademic
-        ? ['Tarjeta de Identidad', 'Registro Civil']
-        : ['Cédula de Ciudadanía', 'Tarjeta de Identidad', 'Registro Civil'];
+    const allowed = ['Registro Civil', 'Tarjeta de Identidad', 'Cédula de Ciudadanía'];
     const previous = typeSelect.value;
     typeSelect.innerHTML = '<option value="">Selecciona una opción</option>' +
         allowed.map(value => `<option value="${value}">${value}</option>`).join('');
     if (allowed.includes(previous)) typeSelect.value = previous;
 
-    if (gradeField) gradeField.hidden = isAcademic;
-    if (gradeSelect) {
-        gradeSelect.required = !isAcademic;
-        if (isAcademic) gradeSelect.value = '';
-    }
-    if (yearLabel) yearLabel.textContent = isAcademic ? 'Selecciona el grado sobre el cual se va a solicitar el certificado académico, desde grado preescolar hasta grado once' : 'Año escolar';
-    yearInput.type = isAcademic ? 'text' : 'number';
-    yearInput.placeholder = isAcademic ? 'Ej.: 2023 - 2024' : 'Ej.: 2026';
-    yearInput.maxLength = isAcademic ? 60 : 4;
-    if (isAcademic) {
-        yearInput.removeAttribute('min');
-        yearInput.removeAttribute('max');
-    } else {
-        yearInput.min = '2000';
-        yearInput.max = '2100';
+    if (gradeLabel) {
+        gradeLabel.textContent = isBulletin
+            ? 'Curso del cual desea solicitar el boletín'
+            : isAcademic
+                ? 'Curso sobre el cual se solicita el certificado académico'
+                : 'Curso del cual desea solicitar el documento';
     }
     if (bulletinField) bulletinField.hidden = !isBulletin;
+    if (yearInput) {
+        yearInput.required = isBulletin;
+        if (!isBulletin) yearInput.value = '';
+    }
     if (bulletinSelect) {
         bulletinSelect.required = isBulletin;
         if (!isBulletin) bulletinSelect.value = '';
     }
     if (hint) hint.textContent = isAcademic
-        ? 'Paso 2 de 4 · Datos del estudiante (certificado académico)'
+        ? 'Paso 2 de 3 · Datos de quien recibe el certificado académico'
         : isBulletin
-            ? 'Paso 2 de 4 · Datos del estudiante (boletín de notas)'
-            : 'Paso 2 de 4 · Datos del estudiante';
+            ? 'Paso 2 de 3 · Datos de quien recibe el boletín de notas'
+            : 'Paso 2 de 3 · Datos de quien recibe los documentos';
 }
 
 async function refreshDocumentCaptcha() {
@@ -788,6 +830,10 @@ function gallerySetAdminVisible() {
     const login = document.getElementById('gallery-admin-login');
     const panel = document.getElementById('gallery-admin-panel');
     const newsAdmin = document.getElementById('news-admin');
+    const heroLogin = document.getElementById('hero-admin-login');
+    const heroLogout = document.getElementById('hero-admin-logout');
+    if (heroLogin) heroLogin.hidden = galleryAdminSession;
+    if (heroLogout) heroLogout.hidden = !galleryAdminSession;
     if (login) login.hidden = galleryAdminSession;
     if (panel) panel.hidden = !galleryAdminSession;
     if (newsAdmin) newsAdmin.hidden = !galleryAdminSession;

@@ -127,6 +127,8 @@ Todas estas operaciones requieren la cookie de administrador y están protegidas
 | Método | Ruta | Descripción | Auth |
 |---|---|---|---|
 | `GET` | `/health` | Estado del servicio | No |
+| `GET` | `/api/payment-config` | Enlaces de pago Wompi/PSE por documento | No |
+| `GET` | `/api/captcha` | Genera el CAPTCHA de la solicitud | No |
 | `POST` | `/api/document-requests` | Registra una solicitud de documento | No |
 | `POST` | `/api/gallery/auth` | Inicia sesión de administrador | No |
 | `POST` | `/api/gallery/logout` | Cierra sesión y revoca el token | Cookie |
@@ -136,21 +138,31 @@ Todas estas operaciones requieren la cookie de administrador y están protegidas
 | `GET` | `/api/news` | Lista noticias | Cookie |
 | `POST` | `/api/news` | Publica una noticia | Cookie |
 
-**Documentos permitidos:** solo se aceptan solicitudes con **Cédula de Ciudadanía** o **Cédula de Extranjería**. No se permiten solicitudes con Tarjeta de Identidad (menores de edad).
+**Documentos permitidos:** la solicitud se hace a nombre de quien recibirá el documento, con **Registro Civil**, **Tarjeta de Identidad** o **Cédula de Ciudadanía**. El solicitante adulto puede identificarse con **Cédula de Ciudadanía** o **Cédula de Extranjería**.
 
 ### 💳 Tarifas y forma de pago
 
 | Documento | Valor |
 |---|---|
-| Certificado de Estudios | $6.000 |
+| Certificado Académico | $6.000 |
 | Boletín de Notas | $6.000 |
 | Diploma | $50.000 |
 
-- **Banco:** Banco Agrario
-- **Tipo de cuenta:** Ahorros
-- **Número:** 086300028431
+El pago se realiza en línea con **Wompi** o **PSE**. Los enlaces de la pasarela se configuran en el archivo `.env`:
 
-Estas tarifas y los datos bancarios se muestran dentro del formulario de solicitud (paso 1) y en el recordatorio del paso 3.
+```ini
+# Enlaces Wompi por documento (obligatorios para redirigir al pago)
+WOMPI_LINK_CERTIFICADO=https://checkout.wompi.co/l/xxxxxxxx
+WOMPI_LINK_BOLETIN=https://checkout.wompi.co/l/xxxxxxxx
+WOMPI_LINK_DIPLOMA=https://checkout.wompi.co/l/xxxxxxxx
+
+# Enlaces PSE por documento (opcionales; si no se definen, se usa el enlace Wompi)
+WOMPI_PSE_LINK_CERTIFICADO=
+WOMPI_PSE_LINK_BOLETIN=
+WOMPI_PSE_LINK_DIPLOMA=
+```
+
+El frontend consulta `GET /api/payment-config` para obtener estos enlaces. Si un enlace aún no está configurado, la solicitud se registra igualmente y se muestra el radicado con un aviso para completar el pago con la institución.
 
 ### 📧 Envío de la solicitud al correo institucional
 
@@ -164,18 +176,17 @@ FORMSUBMIT_EMAIL=ieluiscarlosgalan@sedcasanare.gov.co
 
 Los tres formularios (**Solicitud de documentos**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit y guardan cada envío en la base de datos.
 
-Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El correo incluye radicado, datos del solicitante, datos del estudiante, comprobante de pago y fecha.
+Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El correo incluye radicado, datos de quien recibe el documento, medio de pago y fecha.
 
-El formulario de solicitud tiene **4 pasos**:
+El formulario de solicitud tiene **3 pasos**:
 
-1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000) + identificación del solicitante.
-2. **Datos del estudiante**: nombre, tipo y número de documento, grado y año escolar. Si eliges **Certificado Académico**, el tipo de documento se limita a **Tarjeta de Identidad o Registro Civil**, se oculta el grado y el año escolar se vuelve **respuesta abierta** (por ejemplo "2023 - 2024"). Si eliges **Boletín de Notas**, aparece la opción obligatoria de **Período del boletín** (Primer, Segundo, Tercer o Cuarto período).
-3. **Correo donde se envía el documento** + pago: datos de la cuenta Banco Agrario, comprobante opcional y confirmación obligatoria de que se realizó el pago.
-4. **Autorización** con CAPTCHA y consentimiento.
+1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000) y tarifas. Se elige el medio de pago en línea: **Wompi** o **PSE**.
+2. **Datos de quien recibe el documento**: nombre completo, tipo de documento (Registro Civil, Tarjeta de Identidad o Cédula de Ciudadanía), número de documento, curso (Preescolar, Primero a Once o Aceleración del Aprendizaje), correo electrónico y teléfono móvil. Si el documento es **Boletín de Notas**, también se exigen el **año escolar** y el **período** (Primer, Segundo, Tercer o Cuarto período).
+3. **Pago en línea**: se elige **Wompi** o **PSE**, se resuelve el **CAPTCHA**, se autoriza el tratamiento de datos y se envía la solicitud. Al registrarse, el sitio redirige al enlace de la pasarela configurado.
 
-Al enviar correctamente muestra: **"Tu formulario ha sido enviado con éxito"**, junto con el número de radicado. El correo institucional recibe todos los datos, incluido el comprobante de pago, para gestionar el envío del documento.
+Al enviar correctamente se muestra el **radicado** y, cuando el enlace está configurado, se abre la pasarela de pago. El correo institucional recibe todos los datos para gestionar el documento.
 
-El formulario además exige un **CAPTCHA** generado por el servidor (`GET /api/captcha`, imagen SVG, válido 5 minutos y de un solo uso) y valida el número de documento: solo dígitos (6 a 10) y, para cédulas de ciudadanía de 10 dígitos, el dígito de verificación.
+El formulario exige un **CAPTCHA** generado por el servidor (`GET /api/captcha`, imagen SVG, válido 5 minutos y de un solo uso) y valida el número de documento: solo dígitos, entre 6 y 12.
 
 ## 🛡️ Seguridad
 

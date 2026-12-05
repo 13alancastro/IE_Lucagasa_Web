@@ -106,6 +106,7 @@
       <button type="button" class="btn btn-gold" data-open-tab="historia">Conoce nuestra historia</button>
       <button type="button" class="btn btn-green" aria-haspopup="dialog" aria-controls="modal" data-open-modal>📄 Solicitar documentos</button>
       <button type="button" class="btn btn-navy" id="hero-admin-login" data-open-admin-login>🔑 Login</button>
+      <button type="button" class="btn btn-navy" id="hero-admin-logout" data-open-admin-logout hidden>Salir</button>
     </div>
   </div>
   <div class="cbody">
@@ -826,28 +827,11 @@
     <h2>Conozca su Boletín Académico</h2>
     <p>Conozca como interpretar nuestro Boletín</p>
   </div>
-  <div class="cbody">
-    <form class="form-wrap mb-2" id="boletin-form">
-      <p class="form-note">Ingrese los datos del estudiante para solicitar su boletín de notas al correo institucional.</p>
-      <div class="fr"><label for="boletin-name">Nombre del estudiante</label><input id="boletin-name" name="studentName" type="text" maxlength="120" required placeholder="Nombre y apellidos"/></div>
-      <div class="row2">
-        <div class="fr"><label for="boletin-doc-type">Tipo de documento</label><select id="boletin-doc-type" name="studentDocumentType" required><option value="">— Selecciona —</option><option>Tarjeta de Identidad</option><option>Registro Civil</option><option>Cédula de Ciudadanía</option></select></div>
-        <div class="fr"><label for="boletin-doc-number">Número de documento</label><input id="boletin-doc-number" name="studentDocumentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" required placeholder="Solo números"/></div>
+  <div class="cbody boletin-panel-body">
+      <div class="boletin-blank-space" aria-hidden="true"></div>
+      <div class="boletin-action">
+        <button class="btn btn-navy" id="boletin-submit" type="button">Solicita tu boletín</button>
       </div>
-      <div class="row2">
-        <div class="fr"><label for="boletin-grade">Grado</label><select id="boletin-grade" name="grade" required><option value="">— Selecciona —</option><option>Preescolar</option><option>1°</option><option>2°</option><option>3°</option><option>4°</option><option>5°</option><option>6°</option><option>7°</option><option>8°</option><option>9°</option><option>10°</option><option>11°</option></select></div>
-        <div class="fr"><label for="boletin-year">Año escolar</label><input id="boletin-year" name="schoolYear" type="number" min="2000" max="2100" required placeholder="Ej.: 2026"/></div>
-      </div>
-      <div class="row2">
-        <div class="fr"><label for="boletin-period">Período</label><select id="boletin-period" name="period" required><option value="">— Selecciona —</option><option>Primer período</option><option>Segundo período</option><option>Tercer período</option><option>Cuarto período</option><option>Informe final</option></select></div>
-        <div class="fr"><label for="boletin-email">Correo para recibir el boletín</label><input id="boletin-email" name="email" type="email" maxlength="254" required placeholder="correo@ejemplo.com"/></div>
-      </div>
-      <div class="payment-reminder">El valor del boletín es <strong>$6.000</strong>. Paga en Banco Agrario · Cuenta de Ahorros N° 086300028431 y confirma antes de enviar.</div>
-      <div class="request-consent-row"><input id="boletin-paid" name="paymentConfirmed" type="checkbox" required/><label for="boletin-paid">Confirmo que realicé el pago.</label><span class="field-error" aria-live="polite"></span></div>
-      <div class="request-trap" aria-hidden="true"><label for="boletin-website">Deja este campo vacío</label><input id="boletin-website" name="website" type="text" tabindex="-1" autocomplete="off"/></div>
-      <p id="boletin-status" class="request-status" role="status" aria-live="polite"></p>
-      <button class="btn btn-navy" id="boletin-submit" type="button">Solicitar boletín</button>
-    </form>
   </div>
 </div>
 

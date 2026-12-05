@@ -55,12 +55,13 @@ const validRequest = {
     studentName: '  Juan   Pérez López ',
     studentDocumentType: 'Tarjeta de Identidad',
     studentDocumentNumber: '123456789',
-    studentGrade: '5°',
+    studentGrade: 'Quinto',
+    studentPhone: '3001234567',
     schoolYear: '2026',
     document: 'Certificado de Estudios',
     email: 'ANA@example.com',
     consent: true,
-    paymentConfirmed: true,
+    paymentMethod: 'wompi',
     website: ''
 };
 
@@ -93,7 +94,8 @@ test('guarda una solicitud válida y registra el consentimiento aunque SMTP no e
     assert.equal(row.student_name, 'Juan Pérez López');
     assert.equal(row.student_document_type, 'Tarjeta de Identidad');
     assert.equal(row.student_document_number, '123456789');
-    assert.equal(row.student_grade, '5°');
+    assert.equal(row.student_grade, 'Quinto');
+    assert.equal(row.student_phone, '3001234567');
     assert.equal(row.school_year, '2026');
     assert.equal(row.consent_version, '2026-09-29-v1');
     assert.equal(row.notification_status, 'failed');
@@ -115,7 +117,7 @@ test('valida los valores permitidos y el formato del correo', async () => {
         { document: 'Documento no permitido' },
         { documentNumber: '123' },
         { email: 'correo-inválido' },
-        { documentType: 'Tarjeta de Identidad' }
+        { documentType: 'Pasaporte' }
     ]) {
         const response = await fetch(`${baseUrl}/api/document-requests`, {
             method: 'POST',
@@ -135,6 +137,16 @@ test('ignora el señuelo automático sin guardar la solicitud', async () => {
     });
     assert.equal(response.status, 201);
     assert.equal(database.prepare('SELECT COUNT(*) AS count FROM document_requests').get().count, 1);
+});
+
+test('muestra el botón Solicita tu boletín y abre la solicitud con el boletín seleccionado', async () => {
+    const home = await (await fetch(baseUrl)).text();
+    assert.match(home, /Conozca su Boletín Académico/);
+    assert.match(home, /boletin-blank-space/);
+    assert.match(home, /Solicita tu boletín/);
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /boletin-submit[\s\S]*?openModal\(\{ document: 'Boletín de Notas' \}\)/);
 });
 
 test('prepara el aviso SMTP para responder directamente a quien hizo la solicitud', async () => {
@@ -528,7 +540,7 @@ test('el frontend reenvía /api/* al backend cuando está configurado', async ()
     }
 });
 
-test('acepta diploma como documento solicitado y muestra las tarifas y la cuenta bancaria', async () => {
+test('acepta diploma como documento solicitado y muestra las tarifas y los medios de pago', async () => {
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -537,10 +549,11 @@ test('acepta diploma como documento solicitado y muestra las tarifas y la cuenta
     assert.equal(response.status, 201);
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
-    assert.match(script, /086300028431/);
     assert.match(script, /Certificado Académico: <strong>\$6\.000<\/strong>/);
     assert.match(script, /Boletín de Notas: <strong>\$6\.000<\/strong>/);
     assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
+    assert.match(script, /Wompi/);
+    assert.match(script, /PSE/);
 });
 
 test('rechaza documentos no permitidos (incluidos Paz y Salvo y Constancia de Matrícula)', async () => {
@@ -747,7 +760,7 @@ test('exige captcha y valida el número de documento', async () => {
     assert.equal(goodCedula.status, 201);
 });
 
-test('valida los datos del estudiante y muestra el mensaje de éxito', async () => {
+test('valida los datos de quien recibe el documento y muestra el mensaje de éxito', async () => {
     const invalidType = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -763,11 +776,39 @@ test('valida los datos del estudiante y muestra el mensaje de éxito', async () 
     assert.equal(invalidYear.status, 400);
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
-    assert.match(script, /Tu formulario ha sido enviado con éxito/);
-    assert.match(script, /Datos del estudiante|Nombre completo del estudiante/);
+    assert.match(script, /Solicitud registrada con éxito/);
+    assert.match(script, /Datos de quien recibe los documentos|Nombre completo/);
 });
 
-test('aplica requisitos especiales al certificado académico y exige pago confirmado', async () => {
+test('expone los enlaces de pago configurados para cada documento', async () => {
+    const paymentServer = createServer({
+        database,
+        captchaStore,
+        config: {
+            paymentLinks: {
+                'Diploma': { wompi: 'https://checkout.wompi.co/l/diploma', pse: 'https://checkout.wompi.co/l/diploma-pse' }
+            }
+        },
+        adminPassword: 'test-admin-pass',
+        sendNotification: async () => false,
+        rateLimit: { maxRequests: 50, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        paymentServer.once('error', reject);
+        paymentServer.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+        const response = await fetch(`http://127.0.0.1:${paymentServer.address().port}/api/payment-config`);
+        assert.equal(response.status, 200);
+        const data = await response.json();
+        assert.equal(data.links['Diploma'].wompi, 'https://checkout.wompi.co/l/diploma');
+        assert.equal(data.links['Diploma'].pse, 'https://checkout.wompi.co/l/diploma-pse');
+    } finally {
+        await new Promise(resolve => paymentServer.close(resolve));
+    }
+});
+
+test('aplica requisitos especiales al certificado académico y exige un medio de pago válido', async () => {
     const accepted = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -775,36 +816,93 @@ test('aplica requisitos especiales al certificado académico y exige pago confir
             ...validRequest,
             document: 'Certificado Académico',
             studentDocumentType: 'Registro Civil',
-            studentGrade: '',
-            schoolYear: '2023 - 2024',
-            paymentReference: 'COMP-123'
+            studentGrade: 'Quinto',
+            schoolYear: ''
         }))
     });
     assert.equal(accepted.status, 201);
 
-    const wrongStudentType = await fetch(`${baseUrl}/api/document-requests`, {
+    const acceptedAcceleration = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Certificado Académico',
+            studentDocumentType: 'Registro Civil',
+            studentGrade: 'Aceleración del Aprendizaje',
+            schoolYear: ''
+        }))
+    });
+    assert.equal(acceptedAcceleration.status, 201);
+
+    const missingGrade = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Certificado Académico',
+            studentDocumentType: 'Registro Civil',
+            studentGrade: '',
+            schoolYear: ''
+        }))
+    });
+    assert.equal(missingGrade.status, 400);
+
+    const acceptedCedula = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(withCaptcha({
             ...validRequest,
             document: 'Certificado Académico',
             studentDocumentType: 'Cédula de Ciudadanía',
-            schoolYear: '2023 - 2024'
+            studentGrade: 'Quinto',
+            schoolYear: ''
         }))
     });
-    assert.equal(wrongStudentType.status, 400);
+    assert.equal(acceptedCedula.status, 201);
 
-    const unpaid = await fetch(`${baseUrl}/api/document-requests`, {
+    const missingPhone = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withCaptcha({ ...validRequest, paymentConfirmed: false }))
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Certificado Académico',
+            studentDocumentType: 'Registro Civil',
+            studentGrade: 'Quinto',
+            studentPhone: '',
+            schoolYear: ''
+        }))
     });
-    assert.equal(unpaid.status, 400);
+    assert.equal(missingPhone.status, 400);
+
+    const invalidStudentType = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Certificado Académico',
+            studentDocumentType: 'Pasaporte',
+            studentGrade: 'Quinto',
+            schoolYear: ''
+        }))
+    });
+    assert.equal(invalidStudentType.status, 400);
+
+    const invalidPaymentMethod = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({ ...validRequest, paymentMethod: 'efectivo' }))
+    });
+    assert.equal(invalidPaymentMethod.status, 400);
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /Certificado Académico/);
-    assert.match(script, /Correo donde deseas recibir el documento/);
-    assert.match(script, /Confirmo que realicé el pago/);
+    assert.match(script, /Aceleración del Aprendizaje/);
+    assert.match(script, /Correo electrónico/);
+    assert.match(script, /Teléfono móvil/);
+    assert.match(script, /Ir a pagar/);
+    assert.match(script, /Wompi/);
+    assert.match(script, /PSE/);
 });
 
 test('envía los datos de la solicitud por FormSubmit cuando está configurado', async () => {
@@ -834,7 +932,7 @@ test('envía los datos de la solicitud por FormSubmit cuando está configurado',
         assert.equal((await response.json()).emailSent, true);
         assert.ok(captured);
         assert.equal(captured.studentName, 'Juan Pérez López');
-        assert.equal(captured.paymentReference, '');
+        assert.equal(captured.paymentMethod, 'wompi');
         assert.ok(captured.id);
     } finally {
         await new Promise(resolve => formServer.close(resolve));
@@ -1060,7 +1158,7 @@ test('registra boletines y protege la bandeja de solicitudes', async () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             studentName: 'Juan Pérez', studentDocumentType: 'Tarjeta de Identidad',
-            studentDocumentNumber: '123456789', grade: '5°', schoolYear: '2026',
+            studentDocumentNumber: '123456789', grade: 'Quinto', schoolYear: '2026',
             period: 'Segundo período', email: 'ana@example.com', paymentConfirmed: true, website: ''
         })
     });

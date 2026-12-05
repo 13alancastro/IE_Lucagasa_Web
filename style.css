@@ -525,6 +525,10 @@ body{color:#203322}
 .form-step[hidden]{display:none}
 .form-step-hint{font-size:.78rem;color:var(--gray);margin-bottom:1rem}
 .form-step-actions{display:flex;gap:.7rem;justify-content:flex-end;margin-top:1rem}
+[hidden]{display:none!important}
+.payment-methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;margin:.2rem 0 1rem}
+.payment-method.is-selected{background:var(--green);border-color:var(--green);color:#fff}
+.captcha-input{text-transform:uppercase}
 .field-error{display:block;min-height:1rem;margin-top:.25rem;color:#b3261e;font-size:.72rem;font-weight:600}
 .request-code{display:inline-block;margin-top:.4rem;padding:.45rem .7rem;border-radius:6px;background:#eef8e9;color:var(--green);font-family:monospace;font-weight:700;word-break:break-all}
 .request-success{display:inline-block;margin-top:.5rem;color:var(--green);font-size:.95rem;font-weight:800}
@@ -588,3 +592,8 @@ body{color:#203322}
 .form-note{font-size:.88rem;color:var(--gray);margin-bottom:1.2rem}
 .mt-2{margin-top:2rem}
 .map-container iframe{border:0}
+
+/* Panel de boletín: espacio en blanco y botón inferior */
+.boletin-panel-body{display:flex;flex-direction:column;gap:1.5rem}
+.boletin-blank-space{min-height:clamp(10rem,30vh,20rem)}
+.boletin-action{display:flex;justify-content:center}

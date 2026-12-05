@@ -11,12 +11,14 @@ const PROJECT_ROOT = __dirname;
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 40 * 1024 * 1024;
 const CONSENT_VERSION = '2026-09-29-v1';
-const REQUEST_TYPES = new Set(['Cédula de Ciudadanía', 'Cédula de Extranjería']);
+const REQUEST_TYPES = new Set(['Registro Civil', 'Tarjeta de Identidad', 'Cédula de Ciudadanía', 'Cédula de Extranjería']);
+const PAYMENT_METHODS = new Set(['wompi', 'pse']);
 const STUDENT_DOCUMENT_TYPES = new Set(['Cédula de Ciudadanía', 'Tarjeta de Identidad', 'Registro Civil']);
 const PQRS_TYPES = new Set(['Petición', 'Queja', 'Reclamo', 'Sugerencia']);
 const BOLETIN_PERIODS = new Set(['Primer período', 'Segundo período', 'Tercer período', 'Cuarto período']);
 const STUDENT_GRADES = new Set([
-    'Preescolar', '1°', '2°', '3°', '4°', '5°', '6°', '7°', '8°', '9°', '10°', '11°'
+    'Preescolar', 'Primero', 'Segundo', 'Tercero', 'Cuarto', 'Quinto', 'Sexto',
+    'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Once', 'Aceleración del Aprendizaje'
 ]);
 const REQUESTED_DOCUMENTS = new Set([
     'Certificado Académico',
@@ -76,6 +78,20 @@ function readConfig(env = process.env) {
         mailFrom: (env.MAIL_FROM || env.SMTP_USER || '').trim(),
         corsOrigins: (env.CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean),
         formSubmitEmail: (env.FORMSUBMIT_EMAIL || '').trim(),
+        paymentLinks: {
+            'Certificado Académico': {
+                wompi: (env.WOMPI_LINK_CERTIFICADO || '').trim(),
+                pse: (env.WOMPI_PSE_LINK_CERTIFICADO || env.WOMPI_LINK_CERTIFICADO || '').trim()
+            },
+            'Boletín de Notas': {
+                wompi: (env.WOMPI_LINK_BOLETIN || '').trim(),
+                pse: (env.WOMPI_PSE_LINK_BOLETIN || env.WOMPI_LINK_BOLETIN || '').trim()
+            },
+            'Diploma': {
+                wompi: (env.WOMPI_LINK_DIPLOMA || '').trim(),
+                pse: (env.WOMPI_PSE_LINK_DIPLOMA || env.WOMPI_LINK_DIPLOMA || '').trim()
+            }
+        },
         cookieSecure: String(env.COOKIE_SECURE || (env.NODE_ENV === 'production' ? 'true' : 'false')).toLowerCase() === 'true'
     };
 }
@@ -97,13 +113,16 @@ function createDatabase(databasePath) {
             student_document_type TEXT NOT NULL DEFAULT '',
             student_document_number TEXT NOT NULL DEFAULT '',
             student_grade TEXT NOT NULL DEFAULT '',
+            student_phone TEXT NOT NULL DEFAULT '',
             school_year TEXT NOT NULL DEFAULT '',
             bulletin_period TEXT NOT NULL DEFAULT '',
             consent_version TEXT NOT NULL,
             consented_at TEXT NOT NULL,
             created_at TEXT NOT NULL,
             notification_status TEXT NOT NULL DEFAULT 'pending',
-            notification_error_code TEXT
+            notification_error_code TEXT,
+            payment_method TEXT NOT NULL DEFAULT '',
+            payment_status TEXT NOT NULL DEFAULT 'pendiente'
         ) STRICT;
         CREATE INDEX IF NOT EXISTS document_requests_created_at_idx
             ON document_requests(created_at DESC);
@@ -166,8 +185,11 @@ function createDatabase(databasePath) {
         student_document_type: "TEXT NOT NULL DEFAULT ''",
         student_document_number: "TEXT NOT NULL DEFAULT ''",
         student_grade: "TEXT NOT NULL DEFAULT ''",
+        student_phone: "TEXT NOT NULL DEFAULT ''",
         school_year: "TEXT NOT NULL DEFAULT ''",
-        bulletin_period: "TEXT NOT NULL DEFAULT ''"
+        bulletin_period: "TEXT NOT NULL DEFAULT ''",
+        payment_method: "TEXT NOT NULL DEFAULT ''",
+        payment_status: "TEXT NOT NULL DEFAULT 'pendiente'"
     };
     for (const [name, definition] of Object.entries(studentColumns)) {
         if (!existingColumns.includes(name)) {
@@ -207,19 +229,18 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         'Se recibió una solicitud de documento en el sitio institucional.',
         '',
         `Código: ${request.id}`,
-        `Nombre: ${request.name}`,
-        `Tipo de documento de identidad: ${request.documentType}`,
-        `Número de documento: ${request.documentNumber}`,
         `Documento solicitado: ${request.document}`,
-        `Correo para enviar el documento: ${request.email}`,
-        `Comprobante de pago: ${request.paymentReference || 'No indicado'}`,
+        `Medio de pago: ${request.paymentMethod === 'pse' ? 'PSE' : 'Wompi'}`,
+        `Estado del pago: Pendiente`,
         '',
-        'Datos del estudiante:',
-        `Nombre: ${request.studentName}`,
-        `Tipo de documento: ${request.studentDocumentType}`,
-        `Número de documento: ${request.studentDocumentNumber}`,
-        `Grado: ${request.studentGrade}`,
-        `Año escolar: ${request.schoolYear}`,
+        'Datos de quien recibe el documento:',
+        `Nombre: ${request.studentName || request.name}`,
+        `Tipo de documento: ${request.studentDocumentType || request.documentType}`,
+        `Número de documento: ${request.studentDocumentNumber || request.documentNumber || 'No indicado'}`,
+        `Curso: ${request.studentGrade || 'No aplica'}`,
+        `Correo para enviar el documento: ${request.email}`,
+        `Teléfono móvil: ${request.studentPhone || 'No indicado'}`,
+        `Año escolar: ${request.schoolYear || 'No aplica'}`,
         `Período del boletín: ${request.bulletinPeriod || 'No aplica'}`,
         '',
         `Fecha de recepción: ${request.createdAt}`,
@@ -247,17 +268,16 @@ function buildFormSubmitPayload(request) {
         _subject: `Solicitud de documento ${request.id}`,
         _template: 'table',
         Radicado: request.id,
-        'Nombre del solicitante': request.name,
-        'Tipo de documento del solicitante': request.documentType,
-        'Número de documento del solicitante': request.documentNumber,
         'Documento solicitado': request.document,
+        'Medio de pago': request.paymentMethod === 'pse' ? 'PSE' : 'Wompi',
+        'Estado del pago': 'Pendiente',
+        'Nombre de quien recibe el documento': request.studentName || request.name,
+        'Tipo de documento de quien recibe': request.studentDocumentType || request.documentType,
+        'Número de documento de quien recibe': request.studentDocumentNumber || request.documentNumber || 'No indicado',
+        Curso: request.studentGrade || 'No aplica',
         'Correo para enviar el documento': request.email,
-        'Comprobante de pago': request.paymentReference || 'No indicado',
-        'Nombre del estudiante': request.studentName,
-        'Tipo de documento del estudiante': request.studentDocumentType,
-        'Número de documento del estudiante': request.studentDocumentNumber,
-        Grado: request.studentGrade || 'No aplica',
-        'Año escolar': request.schoolYear,
+        'Teléfono móvil': request.studentPhone || 'No indicado',
+        'Año escolar': request.schoolYear || 'No aplica',
         'Período del boletín': request.bulletinPeriod || 'No aplica',
         'Fecha de recepción': request.createdAt
     };
@@ -484,26 +504,29 @@ function normalizeAndValidate(body) {
         throw httpError(400, 'Completa todos los campos requeridos.');
     }
 
-    const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
-    const documentType = typeof body.documentType === 'string' ? body.documentType.trim() : '';
-    const documentNumber = typeof body.documentNumber === 'string' ? body.documentNumber.trim() : '';
-    const document = typeof body.document === 'string' ? body.document.trim() : '';
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const studentName = typeof body.studentName === 'string' ? body.studentName.trim().replace(/\s+/g, ' ') : '';
-    const studentDocumentType = typeof body.studentDocumentType === 'string' ? body.studentDocumentType.trim() : '';
-    const studentDocumentNumber = typeof body.studentDocumentNumber === 'string' ? body.studentDocumentNumber.trim() : '';
-    const studentGrade = typeof body.studentGrade === 'string' ? body.studentGrade.trim() : '';
-    const schoolYear = typeof body.schoolYear === 'string' ? body.schoolYear.trim() : '';
-    const bulletinPeriod = typeof body.bulletinPeriod === 'string' ? body.bulletinPeriod.trim() : '';
-    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear, bulletinPeriod];
+    const readText = value => typeof value === 'string' ? value.trim() : '';
+    const studentName = readText(body.studentName).replace(/\s+/g, ' ');
+    const studentDocumentType = readText(body.studentDocumentType);
+    const studentDocumentNumber = readText(body.studentDocumentNumber);
+    const name = (readText(body.name) || studentName).replace(/\s+/g, ' ');
+    const documentType = readText(body.documentType) || studentDocumentType;
+    const documentNumber = readText(body.documentNumber) || studentDocumentNumber;
+    const document = readText(body.document);
+    const email = readText(body.email).toLowerCase();
+    const studentGrade = readText(body.studentGrade);
+    const studentPhone = readText(body.studentPhone);
+    const schoolYear = readText(body.schoolYear).slice(0, 60);
+    const bulletinPeriod = readText(body.bulletinPeriod);
+    const paymentMethod = readText(body.paymentMethod).toLowerCase();
+    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, studentPhone, schoolYear, bulletinPeriod, paymentMethod];
     const hasInvalidControls = allText.some(value => /[\u0000-\u001f\u007f]/.test(value));
 
     for (const [value, field] of [
         [name, 'nombre'], [documentType, 'tipo de documento'], [documentNumber, 'número de documento'],
         [document, 'documento solicitado'], [email, 'correo electrónico'],
         [studentName, 'nombre del estudiante'], [studentDocumentType, 'tipo de documento del estudiante'],
-        [studentDocumentNumber, 'documento del estudiante'], [studentGrade, 'grado'], [schoolYear, 'año escolar'],
-        [bulletinPeriod, 'período del boletín']
+        [studentDocumentNumber, 'documento del estudiante'], [studentGrade, 'curso'], [studentPhone, 'teléfono móvil'],
+        [schoolYear, 'año escolar'], [bulletinPeriod, 'período del boletín'], [paymentMethod, 'medio de pago']
     ]) {
         assertSafeText(value, field);
     }
@@ -527,45 +550,41 @@ function normalizeAndValidate(body) {
         throw httpError(400, 'Revisa el nombre del estudiante.');
     }
     const isAcademicCertificate = document === 'Certificado Académico';
-    const allowedStudentTypes = isAcademicCertificate
-        ? new Set(['Tarjeta de Identidad', 'Registro Civil'])
-        : STUDENT_DOCUMENT_TYPES;
-    if (!allowedStudentTypes.has(studentDocumentType)) {
-        throw httpError(400, isAcademicCertificate
-            ? 'Para el certificado académico usa tarjeta de identidad o registro civil.'
-            : 'Selecciona el tipo de documento del estudiante.');
+    if (!STUDENT_DOCUMENT_TYPES.has(studentDocumentType)) {
+        throw httpError(400, 'Selecciona el tipo de documento del estudiante.');
     }
     if (!isValidDocumentNumber(studentDocumentNumber)) {
         throw httpError(400, 'El documento del estudiante debe tener entre 6 y 12 dígitos.');
     }
-    if (isAcademicCertificate) {
-        if (!schoolYear || schoolYear.length > 60) {
-            throw httpError(400, 'Selecciona el grado sobre el cual se va a solicitar el certificado académico, desde grado preescolar hasta grado once.');
-        }
-    } else {
-        if (!STUDENT_GRADES.has(studentGrade)) {
-            throw httpError(400, 'Selecciona un grado válido.');
-        }
+    if (!STUDENT_GRADES.has(studentGrade)) {
+        throw httpError(400, isAcademicCertificate
+            ? 'Selecciona el curso sobre el cual se solicita el certificado académico.'
+            : 'Selecciona un curso válido.');
+    }
+    if (!/^\d{10}$/.test(studentPhone)) {
+        throw httpError(400, 'Escribe un número de celular de 10 dígitos.');
+    }
+    if (document === 'Boletín de Notas') {
         if (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100) {
-            throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
+            throw httpError(400, 'Selecciona un año escolar válido (4 dígitos).');
         }
+        if (!BOLETIN_PERIODS.has(bulletinPeriod)) {
+            throw httpError(400, 'Selecciona el período del boletín que necesitas.');
+        }
+    } else if (schoolYear && (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100)) {
+        throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
     }
-    if (document === 'Boletín de Notas' && !BOLETIN_PERIODS.has(bulletinPeriod)) {
-        throw httpError(400, 'Selecciona el período del boletín que necesitas.');
+    if (!PAYMENT_METHODS.has(paymentMethod)) {
+        throw httpError(400, 'Selecciona el medio de pago: Wompi o PSE.');
     }
-    if (body.paymentConfirmed !== true) {
-        throw httpError(400, 'Confirma que realizaste el pago antes de enviar la solicitud.');
-    }
-    const paymentReference = typeof body.paymentReference === 'string' ? body.paymentReference.trim().slice(0, 80) : '';
-    assertSafeText(paymentReference, 'comprobante de pago');
     if (body.consent !== true) {
         throw httpError(400, 'Debes aceptar el aviso de privacidad para enviar la solicitud.');
     }
 
     return {
         name, documentType, documentNumber, document, email,
-        studentName, studentDocumentType, studentDocumentNumber, studentGrade, schoolYear,
-        bulletinPeriod, paymentReference
+        studentName, studentDocumentType, studentDocumentNumber, studentGrade, studentPhone, schoolYear,
+        bulletinPeriod, paymentMethod
     };
 }
 
@@ -985,6 +1004,16 @@ function createServer(options = {}) {
             return;
         }
 
+        if (serveApi && pathname === '/api/payment-config') {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            jsonResponse(response, 200, { links: config.paymentLinks || {} });
+            return;
+        }
+
         if (serveApi && pathname === '/api/document-requests') {
             if (request.method !== 'POST') {
                 response.setHeader('Allow', 'POST');
@@ -1014,13 +1043,15 @@ function createServer(options = {}) {
                     INSERT INTO document_requests (
                         id, requester_name, requester_document_type, requester_document_number,
                         requested_document, requester_email, student_name, student_document_type,
-                        student_document_number, student_grade, school_year, bulletin_period,
+                        student_document_number, student_grade, student_phone, school_year, bulletin_period,
+                        payment_method, payment_status,
                         consent_version, consented_at, created_at, notification_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 `).run(
                     id, values.name, values.documentType, values.documentNumber,
                     values.document, values.email, values.studentName, values.studentDocumentType,
-                    values.studentDocumentNumber, values.studentGrade, values.schoolYear, values.bulletinPeriod,
+                    values.studentDocumentNumber, values.studentGrade, values.studentPhone, values.schoolYear, values.bulletinPeriod,
+                    values.paymentMethod, 'pendiente',
                     CONSENT_VERSION, consentedAt, consentedAt
                 );
 
