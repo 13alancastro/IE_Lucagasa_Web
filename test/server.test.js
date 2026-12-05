@@ -158,6 +158,19 @@ test('muestra el botón Salir del panel en el mismo lugar del login', async () =
     assert.match(script, /hero-admin-logout[\s\S]*?galleryAdminLogout\(\)/);
 });
 
+test('incluye filtros y exportación en el panel de solicitudes', async () => {
+    const home = await (await fetch(baseUrl)).text();
+    assert.match(home, /id="submissions-toolbar"/);
+    assert.match(home, /id="submissions-search"/);
+    assert.match(home, /id="submissions-status-filter"/);
+    assert.match(home, /id="submissions-export"/);
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /exportSubmissionsCsv/);
+    assert.match(script, /submissionMatchesFilters/);
+    assert.match(script, /Responder por correo/);
+});
+
 test('prepara el aviso SMTP para responder directamente a quien hizo la solicitud', async () => {
     let transportOptions;
     let outgoingMessage;
@@ -1152,6 +1165,68 @@ test('registra el formulario de contacto y lo envía por FormSubmit', async () =
         assert.equal(invalid.status, 400);
     } finally {
         await new Promise(resolve => contactServer.close(resolve));
+    }
+});
+
+test('permite administrar el estado de los mensajes de contacto', async () => {
+    const messageId = 'contacto-panel-prueba';
+    database.prepare(`
+        INSERT INTO contact_messages (id, sender_name, sender_email, subject, message, created_at, notification_status, status)
+        VALUES (?, ?, ?, ?, ?, ?, 'sent', 'pendiente')
+    `).run(messageId, 'Ana Pérez', 'ana@example.com', 'Consulta de prueba', 'Mensaje de prueba para el panel.', new Date().toISOString());
+
+    const adminServer = createServer({
+        database,
+        captchaStore,
+        config: {},
+        adminPassword: 'test-admin-pass',
+        sendNotification: async () => false,
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        adminServer.once('error', reject);
+        adminServer.listen(0, '127.0.0.1', resolve);
+    });
+    const adminBase = `http://127.0.0.1:${adminServer.address().port}`;
+    try {
+        const login = await fetch(`${adminBase}/api/gallery/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        const token = (await login.json()).token;
+        const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+        const updated = await fetch(`${adminBase}/api/contact/${messageId}`, {
+            method: 'PATCH',
+            headers: auth,
+            body: JSON.stringify({ status: 'en proceso' })
+        });
+        assert.equal(updated.status, 200);
+        assert.equal((await updated.json()).status, 'en proceso');
+        assert.equal(database.prepare('SELECT status FROM contact_messages WHERE id = ?').get(messageId).status, 'en proceso');
+
+        const invalid = await fetch(`${adminBase}/api/contact/${messageId}`, {
+            method: 'PATCH',
+            headers: auth,
+            body: JSON.stringify({ status: 'inventado' })
+        });
+        assert.equal(invalid.status, 400);
+
+        const unauthorized = await fetch(`${adminBase}/api/contact/${messageId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'atendido' })
+        });
+        assert.equal(unauthorized.status, 401);
+
+        const submissions = await (await fetch(`${adminBase}/api/submissions`, { headers: auth })).json();
+        const message = submissions.messages.find(item => item.id === messageId);
+        assert.ok(message);
+        assert.equal(message.status, 'en proceso');
+    } finally {
+        await new Promise(resolve => adminServer.close(resolve));
+        database.prepare('DELETE FROM contact_messages WHERE id = ?').run(messageId);
     }
 });
 

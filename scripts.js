@@ -1456,68 +1456,300 @@ async function editNews(item) {
     }
 }
 
+const SUBMISSION_STATUSES = ['pendiente', 'en proceso', 'atendido'];
+
+function submissionStatusClass(status) {
+    const value = SUBMISSION_STATUSES.includes(status) ? status : 'pendiente';
+    return 'status-' + value.replace(/\s+/g, '-');
+}
+
+function submissionFormatDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Fecha no disponible';
+    return date.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function submissionField(label, value, linkType) {
+    const field = document.createElement('div');
+    field.className = 'submission-field';
+    const labelElement = document.createElement('span');
+    labelElement.className = 'submission-field-label';
+    labelElement.textContent = label;
+    const valueElement = document.createElement('span');
+    valueElement.className = 'submission-field-value';
+    const text = value === null || value === undefined || value === '' ? 'No indicado' : String(value);
+    if (linkType && text !== 'No indicado') {
+        const link = document.createElement('a');
+        link.href = linkType === 'email' ? `mailto:${text}` : `tel:${text}`;
+        link.textContent = text;
+        valueElement.appendChild(link);
+    } else {
+        valueElement.textContent = text;
+    }
+    field.append(labelElement, valueElement);
+    return field;
+}
+
+function createSubmissionCard({ title, status, fields, body, actions }) {
+    const card = document.createElement('article');
+    card.className = 'submission-card';
+    const head = document.createElement('div');
+    head.className = 'submission-card-head';
+    const heading = document.createElement('h5');
+    heading.textContent = title;
+    head.appendChild(heading);
+    if (status) {
+        const normalizedStatus = SUBMISSION_STATUSES.includes(status) ? status : 'pendiente';
+        const badge = document.createElement('span');
+        badge.className = `submission-status ${submissionStatusClass(normalizedStatus)}`;
+        badge.textContent = normalizedStatus;
+        head.appendChild(badge);
+    }
+    card.appendChild(head);
+    if (fields?.length) {
+        const meta = document.createElement('div');
+        meta.className = 'submission-meta';
+        meta.append(...fields);
+        card.appendChild(meta);
+    }
+    if (body) {
+        const description = document.createElement('p');
+        description.className = 'submission-description';
+        description.textContent = body;
+        card.appendChild(description);
+    }
+    if (actions?.length) {
+        const actionRow = document.createElement('div');
+        actionRow.className = 'submission-actions';
+        actionRow.append(...actions);
+        card.appendChild(actionRow);
+    }
+    return card;
+}
+
+function createSubmissionStatusControl(item, endpoint) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'submission-status-control';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Estado de la solicitud');
+    for (const status of SUBMISSION_STATUSES) {
+        const option = document.createElement('option');
+        option.value = status;
+        option.textContent = status;
+        select.appendChild(option);
+    }
+    select.value = SUBMISSION_STATUSES.includes(item.status) ? item.status : 'pendiente';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-navy submission-action';
+    button.textContent = 'Guardar estado';
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+            const response = await fetch(`${API_BASE}${endpoint}/${encodeURIComponent(item.id)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ status: select.value })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'No se pudo actualizar el estado.');
+            mostrarToast('Estado actualizado.');
+            await loadSubmissions();
+        } catch (error) {
+            mostrarToast(error.message || 'No se pudo actualizar el estado.');
+            button.disabled = false;
+        }
+    });
+    wrapper.append(select, button);
+    return wrapper;
+}
+
+function createSubmissionReplyLink(email, subject) {
+    const link = document.createElement('a');
+    link.className = 'btn btn-navy submission-action';
+    link.href = `mailto:${email}?subject=${encodeURIComponent(subject)}`;
+    link.textContent = 'Responder por correo';
+    return link;
+}
+
+function createSubmissionSection(title, items, render) {
+    const section = document.createElement('section');
+    section.className = 'submission-group';
+    const heading = document.createElement('h4');
+    heading.textContent = `${title} (${items.length})`;
+    section.appendChild(heading);
+    if (items.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Sin registros.';
+        section.appendChild(empty);
+        return section;
+    }
+    for (const item of items) section.appendChild(render(item));
+    return section;
+}
+
+let submissionsData = { requests: [], pqrs: [], messages: [], boletines: [] };
+
+function submissionItemStatus(item) {
+    return item.status || item.payment_status || '';
+}
+
+function submissionMatchesFilters(item, term, status) {
+    if (status && submissionItemStatus(item) !== status) return false;
+    if (!term) return true;
+    const searchable = [
+        item.id, item.status, item.payment_status, item.request_type, item.requested_document,
+        item.requester_name, item.sender_name, item.student_name, item.teacher,
+        item.requester_email, item.sender_email, item.email,
+        item.requester_phone, item.phone, item.subject, item.description, item.message,
+        item.student_grade, item.grade, item.bulletin_period, item.school_year
+    ].filter(Boolean).join(' ').toLocaleLowerCase('es');
+    return searchable.includes(term);
+}
+
+function filteredSubmissions() {
+    const term = (document.getElementById('submissions-search')?.value || '').trim().toLocaleLowerCase('es');
+    const status = document.getElementById('submissions-status-filter')?.value || '';
+    const filter = item => submissionMatchesFilters(item, term, status);
+    return {
+        pqrs: submissionsData.pqrs.filter(filter),
+        messages: submissionsData.messages.filter(filter),
+        requests: submissionsData.requests.filter(filter),
+        boletines: submissionsData.boletines.filter(filter)
+    };
+}
+
+function renderSubmissions() {
+    const list = document.getElementById('submissions-list');
+    if (!list) return;
+    const result = filteredSubmissions();
+    list.replaceChildren();
+
+    list.appendChild(createSubmissionSection('PQRS', result.pqrs, item => createSubmissionCard({
+        title: `${item.request_type} · ${item.requester_name}`,
+        status: item.status,
+        fields: [
+            submissionField('Radicado', item.id),
+            submissionField('Tipo', item.request_type),
+            submissionField('Nombre', item.requester_name),
+            submissionField('Correo', item.requester_email, 'email'),
+            submissionField('Teléfono', item.requester_phone, 'tel'),
+            submissionField('Relación', item.relationship),
+            submissionField('Fecha', submissionFormatDate(item.created_at))
+        ],
+        body: item.description,
+        actions: [
+            createSubmissionStatusControl(item, '/api/pqrs'),
+            createSubmissionReplyLink(item.requester_email, `Respuesta a PQRS ${item.id}`)
+        ]
+    })));
+
+    list.appendChild(createSubmissionSection('Mensajes de contacto', result.messages, item => createSubmissionCard({
+        title: item.subject,
+        status: item.status,
+        fields: [
+            submissionField('Radicado', item.id),
+            submissionField('Nombre', item.sender_name),
+            submissionField('Correo', item.sender_email, 'email'),
+            submissionField('Asunto', item.subject),
+            submissionField('Fecha', submissionFormatDate(item.created_at))
+        ],
+        body: item.message,
+        actions: [
+            createSubmissionStatusControl(item, '/api/contact'),
+            createSubmissionReplyLink(item.sender_email, `Respuesta: ${item.subject}`)
+        ]
+    })));
+
+    list.appendChild(createSubmissionSection('Documentos', result.requests, item => createSubmissionCard({
+        title: `${item.requested_document} · ${item.requester_name}`,
+        status: item.payment_status,
+        fields: [
+            submissionField('Radicado', item.id),
+            submissionField('Documento', item.requested_document),
+            submissionField('Solicitante', item.requester_name),
+            submissionField('Documento de identidad', item.requester_document_type),
+            submissionField('Número de documento', item.requester_document_number),
+            submissionField('Correo', item.requester_email, 'email'),
+            submissionField('Medio de pago', item.payment_method === 'pse' ? 'PSE' : item.payment_method === 'wompi' ? 'Wompi' : 'No indicado'),
+            submissionField('Fecha', submissionFormatDate(item.created_at))
+        ]
+    })));
+
+    list.appendChild(createSubmissionSection('Boletines', result.boletines, item => createSubmissionCard({
+        title: `${item.student_name} · ${item.grade}`,
+        fields: [
+            submissionField('Radicado', item.id),
+            submissionField('Estudiante', item.student_name),
+            submissionField('Curso', item.grade),
+            submissionField('Año escolar', item.school_year),
+            submissionField('Período', item.period),
+            submissionField('Correo', item.email, 'email'),
+            submissionField('Fecha', submissionFormatDate(item.created_at))
+        ]
+    })));
+}
+
+function exportSubmissionsCsv() {
+    const result = filteredSubmissions();
+    const rows = [['Grupo', 'Radicado', 'Estado', 'Título', 'Nombre', 'Correo', 'Teléfono', 'Fecha', 'Detalle']];
+    for (const item of result.pqrs) {
+        rows.push(['PQRS', item.id, item.status || '', item.request_type, item.requester_name, item.requester_email, item.requester_phone || '', item.created_at, item.description]);
+    }
+    for (const item of result.messages) {
+        rows.push(['Mensaje de contacto', item.id, item.status || '', item.subject, item.sender_name, item.sender_email, '', item.created_at, item.message]);
+    }
+    for (const item of result.requests) {
+        rows.push(['Documento', item.id, item.payment_status || '', item.requested_document, item.requester_name, item.requester_email, '', item.created_at, item.requester_document_type + ' ' + item.requester_document_number]);
+    }
+    for (const item of result.boletines) {
+        rows.push(['Boletín', item.id, '', `${item.student_name} · ${item.grade}`, item.student_name, item.email, item.phone || '', item.created_at, `${item.bulletin_period || item.period || ''} ${item.school_year || ''}`.trim()]);
+    }
+    const csv = rows.map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `solicitudes-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    mostrarToast('Archivo CSV descargado.');
+}
+
 async function loadSubmissions() {
     const list = document.getElementById('submissions-list');
     const login = document.getElementById('submissions-login');
+    const toolbar = document.getElementById('submissions-toolbar');
     if (!list || !login) return;
     login.hidden = galleryAdminSession;
     list.hidden = !galleryAdminSession;
-    if (!galleryAdminSession) return;
+    if (toolbar) toolbar.hidden = !galleryAdminSession;
+    if (!galleryAdminSession) {
+        submissionsData = { requests: [], pqrs: [], messages: [], boletines: [] };
+        return;
+    }
     try {
         const response = await fetch(API_BASE + '/api/submissions', { credentials: 'include' });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) return;
-        list.replaceChildren();
-        const groups = [
-            ['Documentos', result.requests || [], item => `${item.requester_name} · ${item.requested_document} · ${item.requester_email}`],
-            ['PQRS', result.pqrs || [], item => `${item.request_type} · ${item.requester_name} · Estado: ${item.status}`],
-            ['Mensajes de contacto', result.messages || [], item => `${item.sender_name} · ${item.subject} · ${item.sender_email}`],
-            ['Boletines', result.boletines || [], item => `${item.student_name} · ${item.period} · ${item.school_year}`]
-        ];
-        for (const [title, items, describe] of groups) {
-            const section = document.createElement('section');
-            section.className = 'submission-group';
-            const heading = document.createElement('h4');
-            heading.textContent = `${title} (${items.length})`;
-            section.appendChild(heading);
-            if (items.length === 0) {
-                const empty = document.createElement('p');
-                empty.textContent = 'Sin registros.';
-                section.appendChild(empty);
-            }
-            for (const item of items) {
-                const card = document.createElement('div');
-                card.className = 'submission-card';
-                const info = document.createElement('p');
-                info.textContent = describe(item) + ' · ' + new Date(item.created_at).toLocaleDateString('es-CO');
-                card.appendChild(info);
-                if (title === 'PQRS') {
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = 'btn btn-navy news-action';
-                    button.textContent = 'Marcar atendido';
-                    button.addEventListener('click', async () => {
-                        const res = await fetch(`${API_BASE}/api/pqrs/${encodeURIComponent(item.id)}`, {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            credentials: 'include',
-                            body: JSON.stringify({ status: 'atendido' })
-                        });
-                        if (res.ok) {
-                            mostrarToast('PQRS marcada como atendida.');
-                            loadSubmissions();
-                        }
-                    });
-                    card.appendChild(button);
-                }
-                section.appendChild(card);
-            }
-            list.appendChild(section);
-        }
+        submissionsData = {
+            requests: Array.isArray(result.requests) ? result.requests : [],
+            pqrs: Array.isArray(result.pqrs) ? result.pqrs : [],
+            messages: Array.isArray(result.messages) ? result.messages : [],
+            boletines: Array.isArray(result.boletines) ? result.boletines : []
+        };
+        renderSubmissions();
     } catch (error) {
         console.warn('No se pudieron cargar las solicitudes.', error);
     }
 }
+
+document.getElementById('submissions-search')?.addEventListener('input', renderSubmissions);
+document.getElementById('submissions-status-filter')?.addEventListener('change', renderSubmissions);
+document.getElementById('submissions-export')?.addEventListener('click', exportSubmissionsCsv);
 
 async function loadPublicNews() {
     const container = document.getElementById('news-public');

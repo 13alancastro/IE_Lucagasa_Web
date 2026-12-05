@@ -164,7 +164,8 @@ function createDatabase(databasePath) {
             subject TEXT NOT NULL,
             message TEXT NOT NULL,
             created_at TEXT NOT NULL,
-            notification_status TEXT NOT NULL DEFAULT 'pending'
+            notification_status TEXT NOT NULL DEFAULT 'pending',
+            status TEXT NOT NULL DEFAULT 'pendiente'
         ) STRICT;
         CREATE TABLE IF NOT EXISTS boletin_requests (
             id TEXT PRIMARY KEY,
@@ -214,6 +215,10 @@ function createDatabase(databasePath) {
     const pqrsColumns = database.prepare('PRAGMA table_info(pqrs_requests)').all().map(row => row.name);
     if (!pqrsColumns.includes('status')) {
         database.exec("ALTER TABLE pqrs_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'pendiente'");
+    }
+    const contactColumns = database.prepare('PRAGMA table_info(contact_messages)').all().map(row => row.name);
+    if (!contactColumns.includes('status')) {
+        database.exec("ALTER TABLE contact_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'pendiente'");
     }
 
     // Migración: pasa los archivos guardados como JSON a la tabla gallery_files.
@@ -1366,6 +1371,35 @@ function createServer(options = {}) {
                 jsonResponse(response, error.statusCode || 500, {
                     error: error.statusCode ? error.message : 'No se pudo enviar el mensaje. Intenta de nuevo.'
                 });
+            }
+            return;
+        }
+
+        const contactItemMatch = serveApi && pathname.match(/^\/api\/contact\/([^/]+)$/);
+        if (contactItemMatch) {
+            if (request.method !== 'PATCH') {
+                response.setHeader('Allow', 'PATCH');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            if (!consumeAdminToken(request)) {
+                jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                return;
+            }
+            try {
+                const contactId = contactItemMatch[1];
+                const body = await readJsonBody(request);
+                const allowedStatuses = new Set(['pendiente', 'en proceso', 'atendido']);
+                const status = typeof body?.status === 'string' ? body.status.trim() : '';
+                if (!allowedStatuses.has(status)) throw httpError(400, 'Estado no válido.');
+                const result = database.prepare('UPDATE contact_messages SET status = ? WHERE id = ?').run(status, contactId);
+                if (result.changes === 0) {
+                    jsonResponse(response, 404, { error: 'No se encontró el mensaje.' });
+                    return;
+                }
+                jsonResponse(response, 200, { id: contactId, status });
+            } catch (error) {
+                jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo actualizar el mensaje.' });
             }
             return;
         }
