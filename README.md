@@ -33,6 +33,21 @@ Navegador ──► :8080 (frontend estático)
       └──────► :3000 (API REST) ──► SQLite + SMTP
 ```
 
+## 🗄️ Base de datos y almacenamiento de imágenes
+
+El proyecto usa **SQLite** para los datos y guarda los archivos de la galería en disco. No hace falta crear otro motor de base de datos.
+
+| Qué se guarda | Dónde |
+|---|---|
+| Datos del álbum | tabla `gallery_albums` |
+| Datos de cada foto, video o documento | tabla `gallery_files` |
+| Archivo original | carpeta `uploads/<id-del-álbum>/` |
+
+- Las fotos **no se eliminan al cerrar sesión** ni al reiniciar el servidor. Solo se borran cuando un administrador usa **Eliminar archivo** o **Eliminar álbum**.
+- No es recomendable guardar las imágenes como datos binarios (BLOB) dentro de SQLite: la base crecería demasiado y el sitio sería más lento. Lo correcto es guardar el archivo en disco y sus datos en la tabla `gallery_files`.
+- En un VPS, las carpetas `data/` y `uploads/` deben estar en un disco persistente y respaldarse. El respaldo automático copia la base de datos y la carpeta `uploads/` dentro de `data/backups/`.
+- Al actualizar el código o mover el sitio a otro servidor, conserva y copia tanto `data/` como `uploads/`. No ejecutes limpiezas que borren `uploads/`.
+
 ## 📋 Requisitos
 
 - **Node.js >= 22.13.0** (usa `node:sqlite`, módulo experimental incluido en Node 22).

@@ -887,6 +887,7 @@ function galleryAdminLogout() {
     galleryAdminSession = false;
     fetch(API_BASE + '/api/gallery/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
     gallerySetAdminVisible();
+    refreshGallery();
 }
 
 function galleryFileToBase64(file) {

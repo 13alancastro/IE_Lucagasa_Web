@@ -679,6 +679,115 @@ test('un administrador puede renombrar álbumes, agregar y eliminar archivos', a
     }
 });
 
+test('conserva las fotos en gallery_files después de cerrar sesión y reiniciar el servidor', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+    const createAdminServer = () => createServer({
+        database,
+        captchaStore,
+        config: {},
+        adminPassword: 'test-admin-pass',
+        sendNotification: async () => false,
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    const listen = server => new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', resolve);
+    });
+    const login = async base => {
+        const response = await fetch(`${base}/api/gallery/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        assert.equal(response.status, 200);
+        const token = (await response.json()).token;
+        return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    };
+
+    let albumId = null;
+    let firstServer = createAdminServer();
+    let secondServer = null;
+    await listen(firstServer);
+    try {
+        let base = `http://127.0.0.1:${firstServer.address().port}`;
+        let auth = await login(base);
+        const created = await fetch(`${base}/api/gallery/albums`, {
+            method: 'POST',
+            headers: auth,
+            body: JSON.stringify({
+                album: { title: 'Álbum persistente', teacher: 'Docente', category: 'fotos' },
+                files: [{ name: 'persistente.png', type: 'image/png', base64: png }]
+            })
+        });
+        assert.equal(created.status, 201);
+        albumId = (await created.json()).album.id;
+        assert.equal(
+            database.prepare('SELECT COUNT(*) AS count FROM gallery_files WHERE album_id = ?').get(albumId).count,
+            1
+        );
+
+        const logout = await fetch(`${base}/api/gallery/logout`, { method: 'POST', headers: auth });
+        assert.equal(logout.status, 200);
+
+        const publicAfterLogout = await (await fetch(`${base}/api/gallery/public-albums`)).json();
+        assert.ok(publicAfterLogout.albums.some(album => album.id === albumId));
+        const fileAfterLogout = await fetch(`${base}/api/gallery/public-albums/${albumId}/files/persistente.png`);
+        assert.equal(fileAfterLogout.status, 200);
+
+        await new Promise(resolve => firstServer.close(resolve));
+        firstServer = null;
+
+        secondServer = createAdminServer();
+        await listen(secondServer);
+        base = `http://127.0.0.1:${secondServer.address().port}`;
+        const publicAfterRestart = await (await fetch(`${base}/api/gallery/public-albums`)).json();
+        assert.ok(publicAfterRestart.albums.some(album => album.id === albumId));
+        const fileAfterRestart = await fetch(`${base}/api/gallery/public-albums/${albumId}/files/persistente.png`);
+        assert.equal(fileAfterRestart.status, 200);
+
+        auth = await login(base);
+        const deleted = await fetch(`${base}/api/gallery/albums/${albumId}`, { method: 'DELETE', headers: auth });
+        assert.equal(deleted.status, 200);
+    } finally {
+        if (albumId) {
+            fs.rmSync(path.join(__dirname, '..', 'uploads', albumId), { recursive: true, force: true });
+        }
+        if (firstServer) await new Promise(resolve => firstServer.close(resolve));
+        if (secondServer) await new Promise(resolve => secondServer.close(resolve));
+    }
+});
+
+test('migra los archivos antiguos guardados como JSON a la tabla gallery_files', () => {
+    const legacyPath = path.join(tempDirectory, 'legacy-gallery.sqlite');
+    const legacyDatabase = createDatabase(legacyPath);
+    legacyDatabase.prepare(`
+        INSERT INTO gallery_albums (id, title, teacher, category, files, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+        'album-legacy',
+        'Álbum antiguo',
+        'Docente',
+        'fotos',
+        JSON.stringify([{ name: 'foto.png', type: 'image/png', size: 68, path: 'uploads/album-legacy/foto.png' }]),
+        '2026-01-01T00:00:00.000Z'
+    );
+    legacyDatabase.close();
+
+    const migratedDatabase = createDatabase(legacyPath);
+    try {
+        const files = migratedDatabase.prepare('SELECT name, type, size, path FROM gallery_files WHERE album_id = ?').all('album-legacy');
+        assert.deepEqual(JSON.parse(JSON.stringify(files)), [{
+            name: 'foto.png',
+            type: 'image/png',
+            size: 68,
+            path: 'uploads/album-legacy/foto.png'
+        }]);
+        assert.equal(migratedDatabase.prepare('SELECT files FROM gallery_albums WHERE id = ?').get('album-legacy').files, '[]');
+    } finally {
+        migratedDatabase.close();
+    }
+});
+
 test('un administrador puede editar y eliminar noticias', async () => {
     const adminServer = createServer({
         database,

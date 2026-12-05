@@ -134,6 +134,17 @@ function createDatabase(databasePath) {
             files TEXT NOT NULL DEFAULT '[]',
             created_at TEXT NOT NULL
         ) STRICT;
+        CREATE TABLE IF NOT EXISTS gallery_files (
+            id TEXT PRIMARY KEY,
+            album_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            type TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            path TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        ) STRICT;
+        CREATE INDEX IF NOT EXISTS gallery_files_album_id_idx
+            ON gallery_files(album_id);
         CREATE TABLE IF NOT EXISTS pqrs_requests (
             id TEXT PRIMARY KEY,
             request_type TEXT NOT NULL,
@@ -203,6 +214,36 @@ function createDatabase(databasePath) {
     const pqrsColumns = database.prepare('PRAGMA table_info(pqrs_requests)').all().map(row => row.name);
     if (!pqrsColumns.includes('status')) {
         database.exec("ALTER TABLE pqrs_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'pendiente'");
+    }
+
+    // Migración: pasa los archivos guardados como JSON a la tabla gallery_files.
+    const countFiles = database.prepare('SELECT COUNT(*) AS count FROM gallery_files WHERE album_id = ?');
+    const insertLegacyFile = database.prepare(`
+        INSERT INTO gallery_files (id, album_id, name, type, size, path, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const album of database.prepare('SELECT id, files, created_at FROM gallery_albums').all()) {
+        if (countFiles.get(album.id).count > 0) continue;
+        let legacyFiles = [];
+        try {
+            legacyFiles = JSON.parse(album.files || '[]');
+        } catch {
+            legacyFiles = [];
+        }
+        if (!Array.isArray(legacyFiles) || legacyFiles.length === 0) continue;
+        for (const file of legacyFiles) {
+            if (!file || typeof file.name !== 'string' || typeof file.path !== 'string') continue;
+            insertLegacyFile.run(
+                crypto.randomUUID(),
+                album.id,
+                file.name,
+                typeof file.type === 'string' && file.type ? file.type : 'application/octet-stream',
+                Number.isFinite(file.size) ? file.size : 0,
+                file.path,
+                album.created_at || new Date().toISOString()
+            );
+        }
+        database.prepare("UPDATE gallery_albums SET files = '[]' WHERE id = ?").run(album.id);
     }
     return database;
 }
@@ -643,14 +684,30 @@ function albumFileFullPath(entry) {
     return filePath;
 }
 
+function galleryFilesForAlbum(database, albumId) {
+    return database.prepare(`
+        SELECT name, type, size, path
+        FROM gallery_files
+        WHERE album_id = ?
+        ORDER BY created_at ASC, rowid ASC
+    `).all(albumId);
+}
+
+function insertGalleryFile(database, albumId, file, createdAt = new Date().toISOString()) {
+    database.prepare(`
+        INSERT INTO gallery_files (id, album_id, name, type, size, path, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(crypto.randomUUID(), albumId, file.name, file.type || 'application/octet-stream', file.size || 0, file.path, createdAt);
+}
+
 function sendGalleryFile(database, albumId, fileName, response, request) {
-    const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId);
-    if (!album) {
-        jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
-        return;
-    }
-    const files = JSON.parse(album.files || '[]');
-    const fileEntry = files.find(file => file.name === fileName);
+    const fileEntry = database.prepare(`
+        SELECT name, type, size, path
+        FROM gallery_files
+        WHERE album_id = ? AND name = ?
+        ORDER BY rowid ASC
+        LIMIT 1
+    `).get(albumId, fileName);
     const filePath = fileEntry ? albumFileFullPath(fileEntry) : null;
     if (!filePath) {
         jsonResponse(response, 404, { error: 'Archivo no encontrado.' });
@@ -1329,7 +1386,7 @@ function createServer(options = {}) {
                     teacher: row.teacher,
                     category: row.category,
                     createdAt: row.created_at,
-                    files: JSON.parse(row.files || '[]')
+                    files: galleryFilesForAlbum(database, row.id)
                 }));
             jsonResponse(response, 200, { albums });
             return;
@@ -1390,7 +1447,7 @@ function createServer(options = {}) {
                         teacher: row.teacher,
                         category: row.category,
                         createdAt: row.created_at,
-                        files: JSON.parse(row.files || '[]')
+                        files: galleryFilesForAlbum(database, row.id)
                     }));
                 jsonResponse(response, 200, { albums });
                 return;
@@ -1417,14 +1474,23 @@ function createServer(options = {}) {
                     }
                     const pendingFiles = prepareAlbumFiles(body.files, category);
                     const albumId = crypto.randomUUID();
+                    const createdAt = new Date().toISOString();
                     const storedFiles = saveAlbumFiles(albumId, pendingFiles);
-                    database.prepare(`
-                        INSERT INTO gallery_albums (id, title, teacher, category, files, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    `).run(albumId, title, teacher, category, JSON.stringify(storedFiles), new Date().toISOString());
+                    try {
+                        database.prepare(`
+                            INSERT INTO gallery_albums (id, title, teacher, category, files, created_at)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        `).run(albumId, title, teacher, category, '[]', createdAt);
+                        for (const file of storedFiles) insertGalleryFile(database, albumId, file, createdAt);
+                    } catch (error) {
+                        try { database.prepare('DELETE FROM gallery_files WHERE album_id = ?').run(albumId); } catch { /* sin datos que borrar */ }
+                        try { database.prepare('DELETE FROM gallery_albums WHERE id = ?').run(albumId); } catch { /* sin datos que borrar */ }
+                        fs.rmSync(path.join(PROJECT_ROOT, 'uploads', albumId), { recursive: true, force: true });
+                        throw error;
+                    }
 
                     jsonResponse(response, 201, {
-                        album: { id: albumId, title, teacher, category, createdAt: new Date().toISOString(), files: storedFiles },
+                        album: { id: albumId, title, teacher, category, createdAt, files: storedFiles },
                         files: storedFiles
                     });
                     return;
@@ -1457,13 +1523,14 @@ function createServer(options = {}) {
                     return;
                 }
                 if (request.method === 'DELETE') {
-                    for (const entry of JSON.parse(album.files || '[]')) {
+                    for (const entry of galleryFilesForAlbum(database, albumId)) {
                         const filePath = albumFileFullPath(entry);
                         if (filePath) {
                             try { fs.unlinkSync(filePath); } catch (error) { /* el archivo ya no existe */ }
                         }
                     }
                     fs.rmSync(path.join(PROJECT_ROOT, 'uploads', albumId), { recursive: true, force: true });
+                    database.prepare('DELETE FROM gallery_files WHERE album_id = ?').run(albumId);
                     database.prepare('DELETE FROM gallery_albums WHERE id = ?').run(albumId);
                     jsonResponse(response, 200, { ok: true });
                     return;
@@ -1474,7 +1541,7 @@ function createServer(options = {}) {
                 if (!title) throw httpError(400, 'El nombre del álbum no puede estar vacío.');
                 database.prepare('UPDATE gallery_albums SET title = ? WHERE id = ?').run(title, albumId);
                 jsonResponse(response, 200, {
-                    album: { ...album, title, files: JSON.parse(album.files || '[]') }
+                    album: { ...album, title, files: galleryFilesForAlbum(database, albumId) }
                 });
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudo actualizar el álbum.' });
@@ -1502,14 +1569,24 @@ function createServer(options = {}) {
                 }
                 const body = await readJsonBody(request, MAX_UPLOAD_BODY_BYTES);
                 const incoming = Array.isArray(body?.files) ? body.files : [];
-                const existing = JSON.parse(album.files || '[]');
+                const existing = galleryFilesForAlbum(database, albumId);
                 if (existing.length + incoming.length > GALLERY_MAX_FILES_PER_ALBUM) {
                     throw httpError(400, `El álbum no puede superar los ${GALLERY_MAX_FILES_PER_ALBUM} archivos.`);
                 }
                 const pending = prepareAlbumFiles(incoming, album.category);
                 const stored = saveAlbumFiles(albumId, pending);
+                try {
+                    for (const file of stored) insertGalleryFile(database, albumId, file);
+                } catch (error) {
+                    for (const file of stored) {
+                        const filePath = albumFileFullPath(file);
+                        if (filePath) {
+                            try { fs.unlinkSync(filePath); } catch { /* el archivo ya no existe */ }
+                        }
+                    }
+                    throw error;
+                }
                 const files = existing.concat(stored);
-                database.prepare('UPDATE gallery_albums SET files = ? WHERE id = ?').run(JSON.stringify(files), albumId);
                 jsonResponse(response, 200, { files });
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, { error: error.statusCode ? error.message : 'No se pudieron agregar los archivos.' });
@@ -1531,13 +1608,13 @@ function createServer(options = {}) {
             }
             const albumId = galleryFileMatch[1];
             const fileName = galleryFileMatch[2];
-            const album = database.prepare('SELECT * FROM gallery_albums WHERE id = ?').get(albumId) || null;
-            if (!album) {
-                jsonResponse(response, 404, { error: 'Álbum no encontrado.' });
-                return;
-            }
-            const files = JSON.parse(album.files || '[]');
-            const fileEntry = files.find(file => file.name === fileName);
+            const fileEntry = database.prepare(`
+                SELECT rowid AS row_id, name, type, size, path
+                FROM gallery_files
+                WHERE album_id = ? AND name = ?
+                ORDER BY rowid ASC
+                LIMIT 1
+            `).get(albumId, fileName);
             const filePath = fileEntry ? albumFileFullPath(fileEntry) : null;
             if (!fileEntry || !filePath) {
                 jsonResponse(response, 404, { error: 'Archivo no encontrado.' });
@@ -1552,8 +1629,8 @@ function createServer(options = {}) {
                         return;
                     }
                 }
-                const remaining = files.filter(file => file.name !== fileName);
-                database.prepare('UPDATE gallery_albums SET files = ? WHERE id = ?').run(JSON.stringify(remaining), albumId);
+                database.prepare('DELETE FROM gallery_files WHERE rowid = ?').run(fileEntry.row_id);
+                const remaining = galleryFilesForAlbum(database, albumId);
                 const directory = path.dirname(filePath);
                 try {
                     if (fs.readdirSync(directory).length === 0) fs.rmdirSync(directory);
