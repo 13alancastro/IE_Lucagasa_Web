@@ -149,6 +149,15 @@ test('muestra el botón Solicita tu boletín y abre la solicitud con el boletín
     assert.match(script, /boletin-submit[\s\S]*?openModal\(\{ document: 'Boletín de Notas' \}\)/);
 });
 
+test('muestra el botón Salir del panel en el mismo lugar del login', async () => {
+    const home = await (await fetch(baseUrl)).text();
+    assert.match(home, /id="hero-admin-login"/);
+    assert.match(home, /id="hero-admin-logout"[^>]*hidden>Salir del panel/);
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /hero-admin-logout[\s\S]*?galleryAdminLogout\(\)/);
+});
+
 test('prepara el aviso SMTP para responder directamente a quien hizo la solicitud', async () => {
     let transportOptions;
     let outgoingMessage;

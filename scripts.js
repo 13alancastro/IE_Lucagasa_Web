@@ -1806,6 +1806,11 @@ function closeAdminLoginModal() {
     modal.setAttribute('aria-hidden', 'true');
 }
 document.getElementById('hero-admin-login')?.addEventListener('click', openAdminLoginModal);
+document.getElementById('hero-admin-logout')?.addEventListener('click', () => {
+    closeAdminLoginModal();
+    galleryAdminLogout();
+    mostrarToast('Sesión de administrador cerrada.');
+});
 document.getElementById('admin-login-close')?.addEventListener('click', closeAdminLoginModal);
 document.getElementById('admin-login-modal')?.addEventListener('click', event => {
     if (event.target === event.currentTarget) closeAdminLoginModal();
