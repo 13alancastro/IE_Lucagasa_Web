@@ -116,10 +116,6 @@ function validateRequestStep(step) {
             if (!/^\d{10}$/.test(field.value)) {
                 message = 'Escribe un número de celular de 10 dígitos.';
             }
-        } else if (field.id === 'request-school-year') {
-            if (!/^\d{4}$/.test(field.value) || Number(field.value) < 2000 || Number(field.value) > 2100) {
-                message = 'Escribe un año escolar válido de 4 dígitos.';
-            }
         }
         if (error) error.textContent = message;
         if (message) valid = false;
@@ -233,23 +229,16 @@ function openModal(options = {}) {
           <span class="field-error" aria-live="polite"></span>
         </div>
       </div>
-      <div class="row2" id="request-bulletin-field" hidden>
-        <div class="fr">
-          <label for="request-school-year">Año escolar</label>
-          <input id="request-school-year" name="schoolYear" type="number" min="2000" max="2100" placeholder="Ej.: 2026" />
-          <span class="field-error" aria-live="polite"></span>
-        </div>
-        <div class="fr">
-          <label for="request-bulletin-period">Período del boletín</label>
-          <select id="request-bulletin-period" name="bulletinPeriod">
-            <option value="">Selecciona el período</option>
-            <option value="Primer período">Primer período</option>
-            <option value="Segundo período">Segundo período</option>
-            <option value="Tercer período">Tercer período</option>
-            <option value="Cuarto período">Cuarto período</option>
-          </select>
-          <span class="field-error" aria-live="polite"></span>
-        </div>
+      <div class="fr" id="request-bulletin-field" hidden>
+        <label for="request-bulletin-period">Período del boletín</label>
+        <select id="request-bulletin-period" name="bulletinPeriod">
+          <option value="">Selecciona el período</option>
+          <option value="Primer período">Primer período</option>
+          <option value="Segundo período">Segundo período</option>
+          <option value="Tercer período">Tercer período</option>
+          <option value="Cuarto período">Cuarto período</option>
+        </select>
+        <span class="field-error" aria-live="polite"></span>
       </div>
       <div class="form-step-actions">
         <button class="btn btn-navy" type="button" data-back="1">← Atrás</button>
@@ -375,7 +364,6 @@ async function submitDocumentRequest(event) {
         studentDocumentNumber,
         studentGrade: formData.get('studentGrade'),
         studentPhone: formData.get('studentPhone'),
-        schoolYear: isBulletin ? formData.get('schoolYear') : '',
         bulletinPeriod: isBulletin ? formData.get('bulletinPeriod') : '',
         document,
         email: formData.get('email'),
@@ -769,7 +757,6 @@ function configureStudentFields() {
     const hint = form.querySelector('#request-student-hint');
     const bulletinField = form.querySelector('#request-bulletin-field');
     const bulletinSelect = form.querySelector('#request-bulletin-period');
-    const yearInput = form.querySelector('#request-school-year');
     if (!documentSelect || !typeSelect) return;
 
     const isBulletin = documentSelect.value === 'Boletín de Notas';
@@ -788,10 +775,6 @@ function configureStudentFields() {
                 : 'Curso del cual desea solicitar el documento';
     }
     if (bulletinField) bulletinField.hidden = !isBulletin;
-    if (yearInput) {
-        yearInput.required = isBulletin;
-        if (!isBulletin) yearInput.value = '';
-    }
     if (bulletinSelect) {
         bulletinSelect.required = isBulletin;
         if (!isBulletin) bulletinSelect.value = '';
@@ -1683,7 +1666,6 @@ function renderSubmissions() {
             submissionField('Radicado', item.id),
             submissionField('Estudiante', item.student_name),
             submissionField('Curso', item.grade),
-            submissionField('Año escolar', item.school_year),
             submissionField('Período', item.period),
             submissionField('Correo', item.email, 'email'),
             submissionField('Fecha', submissionFormatDate(item.created_at))

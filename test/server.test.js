@@ -1244,16 +1244,19 @@ test('exige el período cuando se solicita el boletín de notas', async () => {
         body: JSON.stringify(withCaptcha({
             ...validRequest,
             document: 'Boletín de Notas',
+            schoolYear: '',
             bulletinPeriod: 'Tercer período'
         }))
     });
     assert.equal(withPeriod.status, 201);
-    const row = database.prepare('SELECT bulletin_period FROM document_requests WHERE id = ?').get((await withPeriod.json()).id);
+    const row = database.prepare('SELECT bulletin_period, school_year FROM document_requests WHERE id = ?').get((await withPeriod.json()).id);
     assert.equal(row.bulletin_period, 'Tercer período');
+    assert.equal(row.school_year, '');
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /Período del boletín/);
     assert.match(script, /Cuarto período/);
+    assert.doesNotMatch(script, /request-school-year/);
 });
 
 test('rechaza HTML y JavaScript en PQRS y contacto', async () => {

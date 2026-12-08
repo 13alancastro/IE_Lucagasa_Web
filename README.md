@@ -209,7 +209,7 @@ Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El corr
 El formulario de solicitud tiene **3 pasos**:
 
 1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000) y tarifas. Se elige el medio de pago en línea: **Wompi** o **PSE**.
-2. **Datos de quien recibe el documento**: nombre completo, tipo de documento (Registro Civil, Tarjeta de Identidad o Cédula de Ciudadanía), número de documento, curso (Preescolar, Primero a Once o Aceleración del Aprendizaje), correo electrónico y teléfono móvil. Si el documento es **Boletín de Notas**, también se exigen el **año escolar** y el **período** (Primer, Segundo, Tercer o Cuarto período).
+2. **Datos de quien recibe el documento**: nombre completo, tipo de documento (Registro Civil, Tarjeta de Identidad o Cédula de Ciudadanía), número de documento, curso (Preescolar, Primero a Once o Aceleración del Aprendizaje), correo electrónico y teléfono móvil. Si el documento es **Boletín de Notas**, también se exige el **período** (Primer, Segundo, Tercer o Cuarto período).
 3. **Pago en línea**: se elige **Wompi** o **PSE**, se resuelve el **CAPTCHA**, se autoriza el tratamiento de datos y se envía la solicitud. Al registrarse, el sitio redirige al enlace de la pasarela configurado.
 
 Al enviar correctamente se muestra el **radicado** y, cuando el enlace está configurado, se abre la pasarela de pago. El correo institucional recibe todos los datos para gestionar el documento.

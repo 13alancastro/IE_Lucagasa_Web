@@ -610,14 +610,10 @@ function normalizeAndValidate(body) {
     if (!/^\d{10}$/.test(studentPhone)) {
         throw httpError(400, 'Escribe un número de celular de 10 dígitos.');
     }
-    if (document === 'Boletín de Notas') {
-        if (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100) {
-            throw httpError(400, 'Selecciona un año escolar válido (4 dígitos).');
-        }
-        if (!BOLETIN_PERIODS.has(bulletinPeriod)) {
-            throw httpError(400, 'Selecciona el período del boletín que necesitas.');
-        }
-    } else if (schoolYear && (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100)) {
+    if (document === 'Boletín de Notas' && !BOLETIN_PERIODS.has(bulletinPeriod)) {
+        throw httpError(400, 'Selecciona el período del boletín que necesitas.');
+    }
+    if (schoolYear && (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100)) {
         throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
     }
     if (!PAYMENT_METHODS.has(paymentMethod)) {
