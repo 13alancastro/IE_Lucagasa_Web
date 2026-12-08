@@ -692,6 +692,15 @@ const DOCUMENT_PRICES = Object.freeze({
     'Diploma': 50000
 });
 
+// Cursos ofrecidos por la institución.
+const STUDENT_GRADES = Object.freeze([
+    'Preescolar', 'Primero', 'Segundo', 'Tercero', 'Cuarto', 'Quinto', 'Sexto',
+    'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Once', 'Aceleración del Aprendizaje'
+]);
+
+// El diploma solo se entrega en Preescolar, Quinto y Once.
+const DIPLOMA_GRADES = Object.freeze(['Preescolar', 'Quinto', 'Once']);
+
 function formatPrice(value) {
     return '$' + new Intl.NumberFormat('es-CO').format(value);
 }
@@ -713,18 +722,30 @@ function configureStudentFields() {
 
     const isBulletin = documentSelect.value === 'Boletín de Notas';
     const isAcademic = documentSelect.value === 'Certificado Académico';
+    const isDiploma = documentSelect.value === 'Diploma';
     const allowed = ['Registro Civil', 'Tarjeta de Identidad', 'Cédula de Ciudadanía'];
     const previous = typeSelect.value;
     typeSelect.innerHTML = '<option value="">Selecciona una opción</option>' +
         allowed.map(value => `<option value="${value}">${value}</option>`).join('');
     if (allowed.includes(previous)) typeSelect.value = previous;
 
+    const gradeSelect = form.querySelector('#request-student-grade');
+    if (gradeSelect) {
+        const previousGrade = gradeSelect.value;
+        const grades = isDiploma ? DIPLOMA_GRADES : STUDENT_GRADES;
+        gradeSelect.innerHTML = '<option value="">Selecciona el curso</option>' +
+            grades.map(value => `<option value="${value}">${value}</option>`).join('');
+        if (grades.includes(previousGrade)) gradeSelect.value = previousGrade;
+    }
+
     if (gradeLabel) {
-        gradeLabel.textContent = isBulletin
-            ? 'Curso del cual desea solicitar el boletín'
-            : isAcademic
-                ? 'Curso sobre el cual se solicita el certificado académico'
-                : 'Curso del cual desea solicitar el documento';
+        gradeLabel.textContent = isDiploma
+            ? 'Grado del cual se entrega el diploma (Preescolar, Quinto u Once)'
+            : isBulletin
+                ? 'Curso del cual desea solicitar el boletín'
+                : isAcademic
+                    ? 'Curso sobre el cual se solicita el certificado académico'
+                    : 'Curso del cual desea solicitar el documento';
     }
     if (bulletinField) bulletinField.hidden = !isBulletin;
     if (bulletinSelect) {
@@ -735,7 +756,9 @@ function configureStudentFields() {
         ? 'Paso 2 de 3 · Datos de quien recibe el certificado académico'
         : isBulletin
             ? 'Paso 2 de 3 · Datos de quien recibe el boletín de notas'
-            : 'Paso 2 de 3 · Datos de quien recibe los documentos';
+            : isDiploma
+                ? 'Paso 2 de 3 · Datos de quien recibe el diploma'
+                : 'Paso 2 de 3 · Datos de quien recibe los documentos';
 }
 
 async function refreshDocumentCaptcha() {

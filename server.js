@@ -20,6 +20,8 @@ const STUDENT_GRADES = new Set([
     'Preescolar', 'Primero', 'Segundo', 'Tercero', 'Cuarto', 'Quinto', 'Sexto',
     'Séptimo', 'Octavo', 'Noveno', 'Décimo', 'Once', 'Aceleración del Aprendizaje'
 ]);
+// El diploma solo se entrega en Preescolar, Quinto y Once.
+const DIPLOMA_GRADES = new Set(['Preescolar', 'Quinto', 'Once']);
 const REQUESTED_DOCUMENTS = new Set([
     'Certificado Académico',
     'Certificado de Estudios',
@@ -619,6 +621,9 @@ function normalizeAndValidate(body) {
         throw httpError(400, isAcademicCertificate
             ? 'Selecciona el curso sobre el cual se solicita el certificado académico.'
             : 'Selecciona un curso válido.');
+    }
+    if (document === 'Diploma' && !DIPLOMA_GRADES.has(studentGrade)) {
+        throw httpError(400, 'El diploma solo se entrega en Preescolar, Quinto u Once.');
     }
     if (!/^\d{10}$/.test(studentPhone)) {
         throw httpError(400, 'Escribe un número de celular de 10 dígitos.');

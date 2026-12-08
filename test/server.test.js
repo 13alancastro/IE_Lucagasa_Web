@@ -577,6 +577,31 @@ test('acepta diploma como documento solicitado y muestra las tarifas y los datos
     assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
     assert.match(script, /Banco Agrario/);
     assert.match(script, /086300028431/);
+    assert.match(script, /DIPLOMA_GRADES/);
+});
+
+test('solo permite Preescolar, Quinto y Once cuando se solicita diploma', async () => {
+    for (const studentGrade of ['Preescolar', 'Quinto', 'Once']) {
+        const response = await fetch(`${baseUrl}/api/document-requests`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(withCaptcha({ ...validRequest, document: 'Diploma', studentGrade }))
+        });
+        assert.equal(response.status, 201, `el diploma debe aceptar ${studentGrade}`);
+    }
+
+    for (const studentGrade of ['Primero', 'Tercero', 'Sexto', 'Décimo', 'Aceleración del Aprendizaje']) {
+        const response = await fetch(`${baseUrl}/api/document-requests`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(withCaptcha({ ...validRequest, document: 'Diploma', studentGrade }))
+        });
+        assert.equal(response.status, 400, `el diploma no debe aceptar ${studentGrade}`);
+    }
+
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.match(script, /DIPLOMA_GRADES = Object\.freeze\(\['Preescolar', 'Quinto', 'Once'\]\)/);
+    assert.match(script, /Grado del cual se entrega el diploma/);
 });
 
 test('rechaza documentos no permitidos (incluidos Paz y Salvo y Constancia de Matrícula)', async () => {

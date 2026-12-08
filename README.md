@@ -206,7 +206,7 @@ Si FormSubmit falla y hay SMTP configurado (`SMTP_PASS`), el servidor intenta en
 El formulario de solicitud tiene **3 pasos**:
 
 1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000), tarifas y datos de la cuenta bancaria institucional.
-2. **Datos de quien recibe el documento**: nombre completo, tipo de documento (Registro Civil, Tarjeta de Identidad o Cédula de Ciudadanía), número de documento, curso (Preescolar, Primero a Once o Aceleración del Aprendizaje), correo electrónico y teléfono móvil. Si el documento es **Boletín de Notas**, también se exige el **período** (Primer, Segundo, Tercer o Cuarto período).
+2. **Datos de quien recibe el documento**: nombre completo, tipo de documento (Registro Civil, Tarjeta de Identidad o Cédula de Ciudadanía), número de documento, curso (Preescolar, Primero a Once o Aceleración del Aprendizaje), correo electrónico y teléfono móvil. Si el documento es **Boletín de Notas**, también se exige el **período** (Primer, Segundo, Tercer o Cuarto período). Si el documento es **Diploma**, el curso queda limitado a **Preescolar, Quinto u Once**, que son los grados en los que se entrega diploma.
 3. **Pago y envío**: se muestra la cuenta bancaria, se puede escribir el número de comprobante, se confirma el pago, se resuelve el **CAPTCHA**, se autoriza el tratamiento de datos y se envía la solicitud.
 
 Al enviar correctamente se muestra el **radicado**. La solicitud llega al correo institucional con todos los datos y la institución verifica el pago para enviar el documento.
