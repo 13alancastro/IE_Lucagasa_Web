@@ -12,7 +12,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 const MAX_UPLOAD_BODY_BYTES = 40 * 1024 * 1024;
 const CONSENT_VERSION = '2026-09-29-v1';
 const REQUEST_TYPES = new Set(['Registro Civil', 'Tarjeta de Identidad', 'Cédula de Ciudadanía', 'Cédula de Extranjería']);
-const PAYMENT_METHODS = new Set(['wompi', 'pse']);
+const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
 const STUDENT_DOCUMENT_TYPES = new Set(['Cédula de Ciudadanía', 'Tarjeta de Identidad', 'Registro Civil']);
 const PQRS_TYPES = new Set(['Petición', 'Queja', 'Reclamo', 'Sugerencia']);
 const BOLETIN_PERIODS = new Set(['Primer período', 'Segundo período', 'Tercer período', 'Cuarto período']);
@@ -80,20 +80,6 @@ function readConfig(env = process.env) {
         siteUrl: (env.SITE_URL || 'http://localhost:8080').trim().replace(/\/+$/, ''),
         formSubmitEmail: (env.FORMSUBMIT_EMAIL || '').trim(),
         formSubmitTimeoutMs: Number(env.FORMSUBMIT_TIMEOUT_MS || 90000),
-        paymentLinks: {
-            'Certificado Académico': {
-                wompi: (env.WOMPI_LINK_CERTIFICADO || '').trim(),
-                pse: (env.WOMPI_PSE_LINK_CERTIFICADO || env.WOMPI_LINK_CERTIFICADO || '').trim()
-            },
-            'Boletín de Notas': {
-                wompi: (env.WOMPI_LINK_BOLETIN || '').trim(),
-                pse: (env.WOMPI_PSE_LINK_BOLETIN || env.WOMPI_LINK_BOLETIN || '').trim()
-            },
-            'Diploma': {
-                wompi: (env.WOMPI_LINK_DIPLOMA || '').trim(),
-                pse: (env.WOMPI_PSE_LINK_DIPLOMA || env.WOMPI_LINK_DIPLOMA || '').trim()
-            }
-        },
         cookieSecure: String(env.COOKIE_SECURE || (env.NODE_ENV === 'production' ? 'true' : 'false')).toLowerCase() === 'true'
     };
 }
@@ -124,7 +110,9 @@ function createDatabase(databasePath) {
             notification_status TEXT NOT NULL DEFAULT 'pending',
             notification_error_code TEXT,
             payment_method TEXT NOT NULL DEFAULT '',
-            payment_status TEXT NOT NULL DEFAULT 'pendiente'
+            payment_status TEXT NOT NULL DEFAULT 'pendiente',
+            payment_reference TEXT NOT NULL DEFAULT '',
+            payment_confirmed INTEGER NOT NULL DEFAULT 0
         ) STRICT;
         CREATE INDEX IF NOT EXISTS document_requests_created_at_idx
             ON document_requests(created_at DESC);
@@ -203,7 +191,9 @@ function createDatabase(databasePath) {
         school_year: "TEXT NOT NULL DEFAULT ''",
         bulletin_period: "TEXT NOT NULL DEFAULT ''",
         payment_method: "TEXT NOT NULL DEFAULT ''",
-        payment_status: "TEXT NOT NULL DEFAULT 'pendiente'"
+        payment_status: "TEXT NOT NULL DEFAULT 'pendiente'",
+        payment_reference: "TEXT NOT NULL DEFAULT ''",
+        payment_confirmed: "INTEGER NOT NULL DEFAULT 0"
     };
     for (const [name, definition] of Object.entries(studentColumns)) {
         if (!existingColumns.includes(name)) {
@@ -278,8 +268,9 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         '',
         `Código: ${request.id}`,
         `Documento solicitado: ${request.document}`,
-        `Medio de pago: ${request.paymentMethod === 'pse' ? 'PSE' : 'Wompi'}`,
-        `Estado del pago: Pendiente`,
+        `Forma de pago: Transferencia bancaria (${BANK_DETAILS})`,
+        `Comprobante de pago: ${request.paymentReference || 'No indicado'}`,
+        'Pago confirmado por el solicitante: Sí',
         '',
         'Datos de quien recibe el documento:',
         `Nombre: ${request.studentName || request.name}`,
@@ -288,7 +279,6 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         `Curso: ${request.studentGrade || 'No aplica'}`,
         `Correo para enviar el documento: ${request.email}`,
         `Teléfono móvil: ${request.studentPhone || 'No indicado'}`,
-        `Año escolar: ${request.schoolYear || 'No aplica'}`,
         `Período del boletín: ${request.bulletinPeriod || 'No aplica'}`,
         '',
         `Fecha de recepción: ${request.createdAt}`,
@@ -317,8 +307,10 @@ function buildFormSubmitPayload(request) {
         _template: 'table',
         'Radicado': request.id,
         'Documento solicitado': request.document,
-        'Medio de pago': request.paymentMethod === 'pse' ? 'PSE' : 'Wompi',
-        'Estado del pago': 'Pendiente de confirmación',
+        'Forma de pago': 'Transferencia bancaria',
+        'Datos bancarios': BANK_DETAILS,
+        'Comprobante de pago': request.paymentReference || 'No indicado',
+        'Pago confirmado por el solicitante': 'Sí',
         'Nombre completo de quien recibe el documento': request.studentName || request.name,
         'Tipo de documento de quien recibe': request.studentDocumentType || request.documentType,
         'Número de documento de quien recibe': request.studentDocumentNumber || request.documentNumber || 'No indicado',
@@ -584,8 +576,8 @@ function normalizeAndValidate(body) {
     const studentPhone = readText(body.studentPhone);
     const schoolYear = readText(body.schoolYear).slice(0, 60);
     const bulletinPeriod = readText(body.bulletinPeriod);
-    const paymentMethod = readText(body.paymentMethod).toLowerCase();
-    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, studentPhone, schoolYear, bulletinPeriod, paymentMethod];
+    const paymentReference = readText(body.paymentReference).slice(0, 80);
+    const allText = [name, documentType, documentNumber, document, email, studentName, studentDocumentType, studentDocumentNumber, studentGrade, studentPhone, schoolYear, bulletinPeriod, paymentReference];
     const hasInvalidControls = allText.some(value => /[\u0000-\u001f\u007f]/.test(value));
 
     for (const [value, field] of [
@@ -593,7 +585,7 @@ function normalizeAndValidate(body) {
         [document, 'documento solicitado'], [email, 'correo electrónico'],
         [studentName, 'nombre del estudiante'], [studentDocumentType, 'tipo de documento del estudiante'],
         [studentDocumentNumber, 'documento del estudiante'], [studentGrade, 'curso'], [studentPhone, 'teléfono móvil'],
-        [schoolYear, 'año escolar'], [bulletinPeriod, 'período del boletín'], [paymentMethod, 'medio de pago']
+        [schoolYear, 'año escolar'], [bulletinPeriod, 'período del boletín'], [paymentReference, 'comprobante de pago']
     ]) {
         assertSafeText(value, field);
     }
@@ -637,8 +629,8 @@ function normalizeAndValidate(body) {
     if (schoolYear && (!/^\d{4}$/.test(schoolYear) || Number(schoolYear) < 2000 || Number(schoolYear) > 2100)) {
         throw httpError(400, 'Escribe un año escolar válido (4 dígitos).');
     }
-    if (!PAYMENT_METHODS.has(paymentMethod)) {
-        throw httpError(400, 'Selecciona el medio de pago: Wompi o PSE.');
+    if (body.paymentConfirmed !== true) {
+        throw httpError(400, 'Confirma que realizaste el pago antes de enviar la solicitud.');
     }
     if (body.consent !== true) {
         throw httpError(400, 'Debes aceptar el aviso de privacidad para enviar la solicitud.');
@@ -647,7 +639,7 @@ function normalizeAndValidate(body) {
     return {
         name, documentType, documentNumber, document, email,
         studentName, studentDocumentType, studentDocumentNumber, studentGrade, studentPhone, schoolYear,
-        bulletinPeriod, paymentMethod
+        bulletinPeriod, paymentReference
     };
 }
 
@@ -1083,16 +1075,6 @@ function createServer(options = {}) {
             return;
         }
 
-        if (serveApi && pathname === '/api/payment-config') {
-            if (request.method !== 'GET') {
-                response.setHeader('Allow', 'GET');
-                jsonResponse(response, 405, { error: 'Método no permitido.' });
-                return;
-            }
-            jsonResponse(response, 200, { links: config.paymentLinks || {} });
-            return;
-        }
-
         if (serveApi && pathname === '/api/document-requests') {
             if (request.method !== 'POST') {
                 response.setHeader('Allow', 'POST');
@@ -1123,14 +1105,14 @@ function createServer(options = {}) {
                         id, requester_name, requester_document_type, requester_document_number,
                         requested_document, requester_email, student_name, student_document_type,
                         student_document_number, student_grade, student_phone, school_year, bulletin_period,
-                        payment_method, payment_status,
+                        payment_method, payment_status, payment_reference, payment_confirmed,
                         consent_version, consented_at, created_at, notification_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 `).run(
                     id, values.name, values.documentType, values.documentNumber,
                     values.document, values.email, values.studentName, values.studentDocumentType,
                     values.studentDocumentNumber, values.studentGrade, values.studentPhone, values.schoolYear, values.bulletinPeriod,
-                    values.paymentMethod, 'pendiente',
+                    'transferencia', 'pendiente', values.paymentReference, 1,
                     CONSENT_VERSION, consentedAt, consentedAt
                 );
 

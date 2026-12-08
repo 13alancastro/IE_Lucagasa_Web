@@ -61,7 +61,8 @@ const validRequest = {
     document: 'Certificado de Estudios',
     email: 'ANA@example.com',
     consent: true,
-    paymentMethod: 'wompi',
+    paymentReference: '123456',
+    paymentConfirmed: true,
     website: ''
 };
 
@@ -562,7 +563,7 @@ test('el frontend reenvía /api/* al backend cuando está configurado', async ()
     }
 });
 
-test('acepta diploma como documento solicitado y muestra las tarifas y los medios de pago', async () => {
+test('acepta diploma como documento solicitado y muestra las tarifas y los datos de pago', async () => {
     const response = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -574,8 +575,8 @@ test('acepta diploma como documento solicitado y muestra las tarifas y los medio
     assert.match(script, /Certificado Académico: <strong>\$6\.000<\/strong>/);
     assert.match(script, /Boletín de Notas: <strong>\$6\.000<\/strong>/);
     assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
-    assert.match(script, /Wompi/);
-    assert.match(script, /PSE/);
+    assert.match(script, /Banco Agrario/);
+    assert.match(script, /086300028431/);
 });
 
 test('rechaza documentos no permitidos (incluidos Paz y Salvo y Constancia de Matrícula)', async () => {
@@ -911,35 +912,7 @@ test('valida los datos de quien recibe el documento y muestra el mensaje de éxi
     assert.match(script, /Datos de quien recibe los documentos|Nombre completo/);
 });
 
-test('expone los enlaces de pago configurados para cada documento', async () => {
-    const paymentServer = createServer({
-        database,
-        captchaStore,
-        config: {
-            paymentLinks: {
-                'Diploma': { wompi: 'https://checkout.wompi.co/l/diploma', pse: 'https://checkout.wompi.co/l/diploma-pse' }
-            }
-        },
-        adminPassword: 'test-admin-pass',
-        sendNotification: async () => false,
-        rateLimit: { maxRequests: 50, windowMs: 60000 }
-    });
-    await new Promise((resolve, reject) => {
-        paymentServer.once('error', reject);
-        paymentServer.listen(0, '127.0.0.1', resolve);
-    });
-    try {
-        const response = await fetch(`http://127.0.0.1:${paymentServer.address().port}/api/payment-config`);
-        assert.equal(response.status, 200);
-        const data = await response.json();
-        assert.equal(data.links['Diploma'].wompi, 'https://checkout.wompi.co/l/diploma');
-        assert.equal(data.links['Diploma'].pse, 'https://checkout.wompi.co/l/diploma-pse');
-    } finally {
-        await new Promise(resolve => paymentServer.close(resolve));
-    }
-});
-
-test('aplica requisitos especiales al certificado académico y exige un medio de pago válido', async () => {
+test('aplica requisitos especiales al certificado académico y exige confirmar el pago', async () => {
     const accepted = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1019,21 +992,21 @@ test('aplica requisitos especiales al certificado académico y exige un medio de
     });
     assert.equal(invalidStudentType.status, 400);
 
-    const invalidPaymentMethod = await fetch(`${baseUrl}/api/document-requests`, {
+    const missingPayment = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withCaptcha({ ...validRequest, paymentMethod: 'efectivo' }))
+        body: JSON.stringify(withCaptcha({ ...validRequest, paymentConfirmed: false }))
     });
-    assert.equal(invalidPaymentMethod.status, 400);
+    assert.equal(missingPayment.status, 400);
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /Certificado Académico/);
     assert.match(script, /Aceleración del Aprendizaje/);
     assert.match(script, /Correo electrónico/);
     assert.match(script, /Teléfono móvil/);
-    assert.match(script, /Ir a pagar/);
-    assert.match(script, /Wompi/);
-    assert.match(script, /PSE/);
+    assert.match(script, /Enviar solicitud/);
+    assert.match(script, /Banco Agrario/);
+    assert.match(script, /086300028431/);
 });
 
 test('envía los datos de la solicitud por FormSubmit cuando está configurado', async () => {
@@ -1063,7 +1036,7 @@ test('envía los datos de la solicitud por FormSubmit cuando está configurado',
         assert.equal((await response.json()).emailSent, true);
         assert.ok(captured);
         assert.equal(captured.studentName, 'Juan Pérez López');
-        assert.equal(captured.paymentMethod, 'wompi');
+        assert.equal(captured.paymentReference, '123456');
         assert.ok(captured.id);
     } finally {
         await new Promise(resolve => formServer.close(resolve));
@@ -1284,7 +1257,7 @@ test('los correos de FormSubmit incluyen todos los campos de cada formulario', (
     const documentPayload = buildFormSubmitPayload({
         id: 'DOC-1',
         document: 'Boletín de Notas',
-        paymentMethod: 'pse',
+        paymentReference: '123456',
         studentName: 'Ana Pérez',
         studentDocumentType: 'Tarjeta de Identidad',
         studentDocumentNumber: '1234567890',
@@ -1295,7 +1268,8 @@ test('los correos de FormSubmit incluyen todos los campos de cada formulario', (
         createdAt: '2026-01-01T00:00:00.000Z'
     });
     for (const field of [
-        'Radicado', 'Documento solicitado', 'Medio de pago', 'Estado del pago',
+        'Radicado', 'Documento solicitado', 'Forma de pago', 'Datos bancarios', 'Comprobante de pago',
+        'Pago confirmado por el solicitante',
         'Nombre completo de quien recibe el documento', 'Tipo de documento de quien recibe',
         'Número de documento de quien recibe', 'Curso', 'Correo para enviar el documento',
         'Teléfono móvil', 'Período del boletín', 'Autorización de datos personales',
@@ -1304,7 +1278,8 @@ test('los correos de FormSubmit incluyen todos los campos de cada formulario', (
         assert.ok(Object.prototype.hasOwnProperty.call(documentPayload, field), `Falta el campo ${field}`);
     }
     assert.equal(documentPayload['Documento solicitado'], 'Boletín de Notas');
-    assert.equal(documentPayload['Medio de pago'], 'PSE');
+    assert.equal(documentPayload['Forma de pago'], 'Transferencia bancaria');
+    assert.equal(documentPayload['Comprobante de pago'], '123456');
     assert.ok(!('Año escolar' in documentPayload));
 
     const pqrsPayload = buildPqrsFormSubmitPayload({

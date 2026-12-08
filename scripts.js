@@ -83,7 +83,6 @@ function selPQRS(el, tipo) {
 // ======================================================
 
 let modalReturnFocus = null;
-let paymentConfig = null;
 
 function validateRequestStep(step) {
     const form = document.getElementById('document-request-form');
@@ -97,12 +96,14 @@ function validateRequestStep(step) {
         const error = field.parentElement?.querySelector('.field-error');
         let message = '';
         if (field.type === 'checkbox') {
-            if (!field.checked) message = 'Debes autorizar el tratamiento de tus datos.';
+            if (!field.checked) {
+                message = field.id === 'request-payment-confirmed'
+                    ? 'Confirma que realizaste el pago.'
+                    : 'Debes autorizar el tratamiento de tus datos.';
+            }
         } else if (!field.value.trim()) {
             if (field.id === 'request-student-grade') {
                 message = 'Selecciona el curso.';
-            } else if (field.id === 'request-payment-method') {
-                message = 'Selecciona el medio de pago: Wompi o PSE.';
             } else {
                 message = 'Este campo es obligatorio.';
             }
@@ -167,7 +168,7 @@ function openModal(options = {}) {
           <li>Boletín de Notas: <strong>$6.000</strong></li>
           <li>Diploma: <strong>$50.000</strong></li>
         </ul>
-        <p class="payment-bank">Pago en línea con Wompi o PSE.</p>
+        <p class="payment-bank">${BANK_DETAILS}</p>
         <p id="request-price" class="payment-selected" aria-live="polite">Selecciona un documento para ver su valor.</p>
       </div>
       <div class="form-step-actions"><button class="btn btn-navy" type="button" data-next="2">Continuar →</button></div>
@@ -247,37 +248,37 @@ function openModal(options = {}) {
     </section>
 
     <section class="form-step" data-step="3" hidden>
-      <p class="form-step-hint">Paso 3 de 3 · Pago en línea</p>
+      <p class="form-step-hint">Paso 3 de 3 · Pago y envío</p>
       <div class="payment-note">
-        <p class="payment-title">💳 Selecciona el medio de pago</p>
-        <p class="payment-bank">Serás dirigido a la pasarela segura de Wompi para completar el pago.</p>
-        <p class="payment-selected">Tiempo estimado de respuesta: 3 días hábiles después de confirmado el pago.</p>
+        <p class="payment-title">💳 Realiza el pago para continuar</p>
+        <p class="payment-bank">${BANK_DETAILS}</p>
+        <p class="payment-selected">El valor del documento se mostró en el paso 1. Conserva el comprobante para presentarlo en secretaría.</p>
       </div>
       <div class="fr">
-        <input id="request-payment-method" name="paymentMethod" type="hidden" required />
+        <label for="request-payment-reference">Número de comprobante (opcional)</label>
+        <input id="request-payment-reference" name="paymentReference" type="text" maxlength="80" autocomplete="off" placeholder="Ej.: 123456" />
         <span class="field-error" aria-live="polite"></span>
       </div>
-      <div class="payment-methods">
-        <button type="button" class="btn btn-navy payment-method" data-payment-method="wompi" aria-pressed="false">💳 Wompi</button>
-        <button type="button" class="btn btn-navy payment-method" data-payment-method="pse" aria-pressed="false">🏦 PSE</button>
+      <div class="request-consent-row">
+        <input id="request-payment-confirmed" name="paymentConfirmed" type="checkbox" required />
+        <label for="request-payment-confirmed">Confirmo que realicé el pago en la cuenta bancaria indicada.</label>
+        <span class="field-error" aria-live="polite"></span>
       </div>
-      <div id="request-payment-details" hidden>
-        <div class="fr captcha-block">
-          <label for="request-captcha">Verificación de seguridad</label>
-          <img id="request-captcha-image" class="captcha-image" alt="Código de verificación" />
-          <input id="request-captcha" name="captchaAnswer" type="text" maxlength="4" autocomplete="off" placeholder="Escribe los 4 caracteres" class="captcha-input" required />
-          <input id="request-captcha-token" name="captchaToken" type="hidden" />
-          <button type="button" id="request-captcha-refresh" class="btn btn-navy">↻ Cambiar código</button>
-          <span class="field-error" aria-live="polite"></span>
-        </div>
-        <div class="request-privacy-note">
-        Al enviar, la información de este formulario se remite al correo institucional <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>. Los datos se usarán para gestionar la solicitud y responder al correo indicado; la solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a esa misma dirección.
-        </div>
-        <div class="request-consent-row">
-          <input id="request-consent" name="consent" type="checkbox" required />
-          <label for="request-consent">Autorizo el tratamiento de mis datos personales para atender esta solicitud y conozco el aviso de privacidad anterior.</label>
-          <span class="field-error" aria-live="polite"></span>
-        </div>
+      <div class="fr captcha-block">
+        <label for="request-captcha">Verificación de seguridad</label>
+        <img id="request-captcha-image" class="captcha-image" alt="Código de verificación" />
+        <input id="request-captcha" name="captchaAnswer" type="text" maxlength="4" autocomplete="off" placeholder="Escribe los 4 caracteres" class="captcha-input" required />
+        <input id="request-captcha-token" name="captchaToken" type="hidden" />
+        <button type="button" id="request-captcha-refresh" class="btn btn-navy">↻ Cambiar código</button>
+        <span class="field-error" aria-live="polite"></span>
+      </div>
+      <div class="request-privacy-note">
+      Al enviar, la información de este formulario se remite al correo institucional <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a>. Los datos se usarán para gestionar la solicitud y responder al correo indicado; la solicitud y la autorización quedarán registradas por la institución. Para consultar o ejercer tus derechos sobre los datos, escribe a esa misma dirección.
+      </div>
+      <div class="request-consent-row">
+        <input id="request-consent" name="consent" type="checkbox" required />
+        <label for="request-consent">Autorizo el tratamiento de mis datos personales para atender esta solicitud y conozco el aviso de privacidad anterior.</label>
+        <span class="field-error" aria-live="polite"></span>
       </div>
       <div class="request-trap" aria-hidden="true">
         <label for="request-website">Deja este campo vacío</label>
@@ -286,7 +287,7 @@ function openModal(options = {}) {
       <p id="request-status" class="request-status" role="status" aria-live="polite"></p>
       <div class="form-step-actions">
         <button class="btn btn-navy" type="button" data-back="2">← Atrás</button>
-        <button class="btn btn-green" id="request-submit" type="submit">Ir a pagar</button>
+        <button class="btn btn-green" id="request-submit" type="submit">Enviar solicitud</button>
       </div>
     </section>
   </form>`;
@@ -302,8 +303,6 @@ function openModal(options = {}) {
         }
         const back = event.target.closest('[data-back]');
         if (back) showRequestStep(form, Number(back.dataset.back));
-        const methodButton = event.target.closest('[data-payment-method]');
-        if (methodButton) selectPaymentMethod(form, methodButton.dataset.paymentMethod);
     });
     form?.addEventListener('input', event => {
         if (event.target.id === 'request-document-number' || event.target.id === 'request-student-doc-number') {
@@ -333,8 +332,6 @@ function openModal(options = {}) {
     if (requestedDocument && documentSelect) documentSelect.value = requestedDocument;
     updatePrice();
     configureStudentFields();
-    configurePaymentStep(form);
-    loadPaymentConfig();
     form?.querySelector('#request-captcha-refresh')?.addEventListener('click', refreshDocumentCaptcha);
     refreshDocumentCaptcha();
 
@@ -367,7 +364,8 @@ async function submitDocumentRequest(event) {
         bulletinPeriod: isBulletin ? formData.get('bulletinPeriod') : '',
         document,
         email: formData.get('email'),
-        paymentMethod: formData.get('paymentMethod'),
+        paymentReference: formData.get('paymentReference'),
+        paymentConfirmed: formData.get('paymentConfirmed') === 'on',
         consent: formData.get('consent') === 'on',
         website: formData.get('website'),
         captchaToken: formData.get('captchaToken'),
@@ -394,16 +392,6 @@ async function submitDocumentRequest(event) {
         }
 
         const codigo = result.id ? String(result.id) : 'N/A';
-        const configuredLink = paymentConfig?.links?.[payload.document]?.[payload.paymentMethod];
-        const paymentLink = typeof configuredLink === 'string' && /^https?:\/\//i.test(configuredLink)
-            ? configuredLink
-            : '';
-        if (paymentLink) {
-            status.textContent = `Solicitud ${codigo} registrada. Redirigiendo a la pasarela de pago…`;
-            status.classList.remove('is-error');
-            window.location.assign(paymentLink);
-            return;
-        }
         status.textContent = '';
         const badge = document.createElement('span');
         badge.className = 'request-code';
@@ -414,11 +402,10 @@ async function submitDocumentRequest(event) {
         success.textContent = 'Solicitud registrada con éxito';
         status.appendChild(success);
         status.appendChild(document.createElement('br'));
-        status.appendChild(document.createTextNode('El enlace de pago aún no está configurado. La institución se comunicará contigo para completar el pago.'));
+        status.appendChild(document.createTextNode('La institución verificará el pago y enviará el documento al correo indicado.'));
         form.reset();
         showRequestStep(form, 1);
         configureStudentFields();
-        configurePaymentStep(form);
         const select = form.querySelector('#request-document');
         const label = form.querySelector('#request-price');
         if (select && label) {
@@ -694,6 +681,9 @@ const GALLERY_MAX_BYTES = 25 * 1024 * 1024;
 // La API se sirve a través del mismo origen: el frontend reenvía /api/* al backend.
 const API_BASE = '';
 
+// Datos de la cuenta institucional para el pago por transferencia.
+const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
+
 // Tarifas institucionales de documentos (pesos colombianos).
 const DOCUMENT_PRICES = Object.freeze({
     'Certificado Académico': 6000,
@@ -708,43 +698,6 @@ function formatPrice(value) {
 
 function documentNumberEsValido(numero) {
     return /^\d{6,12}$/.test(numero);
-}
-
-async function loadPaymentConfig() {
-    try {
-        const response = await fetch(API_BASE + '/api/payment-config');
-        if (!response.ok) return;
-        const data = await response.json();
-        paymentConfig = data && typeof data === 'object' ? data : null;
-    } catch {
-        paymentConfig = null;
-    }
-}
-
-function selectPaymentMethod(form, method) {
-    const input = form.querySelector('#request-payment-method');
-    const details = form.querySelector('#request-payment-details');
-    if (!input || !['wompi', 'pse'].includes(method)) return;
-    input.value = method;
-    form.querySelectorAll('[data-payment-method]').forEach(button => {
-        const active = button.dataset.paymentMethod === method;
-        button.classList.toggle('is-selected', active);
-        button.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    if (details) details.hidden = false;
-    const error = input.parentElement?.querySelector('.field-error');
-    if (error) error.textContent = '';
-}
-
-function configurePaymentStep(form) {
-    const input = form.querySelector('#request-payment-method');
-    const details = form.querySelector('#request-payment-details');
-    if (input) input.value = '';
-    form.querySelectorAll('[data-payment-method]').forEach(button => {
-        button.classList.remove('is-selected');
-        button.setAttribute('aria-pressed', 'false');
-    });
-    if (details) details.hidden = true;
 }
 
 function configureStudentFields() {
@@ -1654,7 +1607,8 @@ function renderSubmissions() {
             submissionField('Documento de identidad', item.requester_document_type),
             submissionField('Número de documento', item.requester_document_number),
             submissionField('Correo', item.requester_email, 'email'),
-            submissionField('Medio de pago', item.payment_method === 'pse' ? 'PSE' : item.payment_method === 'wompi' ? 'Wompi' : 'No indicado'),
+            submissionField('Forma de pago', item.payment_method === 'pse' ? 'PSE' : item.payment_method === 'wompi' ? 'Wompi' : 'Transferencia bancaria'),
+            submissionField('Comprobante de pago', item.payment_reference || 'No indicado'),
             submissionField('Fecha', submissionFormatDate(item.created_at))
         ]
     })));
@@ -1682,7 +1636,7 @@ function exportSubmissionsCsv() {
         rows.push(['Mensaje de contacto', item.id, item.status || '', item.subject, item.sender_name, item.sender_email, '', item.created_at, item.message]);
     }
     for (const item of result.requests) {
-        rows.push(['Documento', item.id, item.payment_status || '', item.requested_document, item.requester_name, item.requester_email, '', item.created_at, item.requester_document_type + ' ' + item.requester_document_number]);
+        rows.push(['Documento', item.id, item.payment_status || '', item.requested_document, item.requester_name, item.requester_email, '', item.created_at, item.requester_document_type + ' ' + item.requester_document_number + ' · Comprobante: ' + (item.payment_reference || 'No indicado')]);
     }
     for (const item of result.boletines) {
         rows.push(['Boletín', item.id, '', `${item.student_name} · ${item.grade}`, item.student_name, item.email, item.phone || '', item.created_at, `${item.bulletin_period || item.period || ''} ${item.school_year || ''}`.trim()]);

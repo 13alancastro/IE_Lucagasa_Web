@@ -156,7 +156,6 @@ Todas estas operaciones requieren la cookie de administrador y están protegidas
 | Método | Ruta | Descripción | Auth |
 |---|---|---|---|
 | `GET` | `/health` | Estado del servicio | No |
-| `GET` | `/api/payment-config` | Enlaces de pago Wompi/PSE por documento | No |
 | `GET` | `/api/captcha` | Genera el CAPTCHA de la solicitud | No |
 | `POST` | `/api/document-requests` | Registra una solicitud de documento | No |
 | `POST` | `/api/gallery/auth` | Inicia sesión de administrador | No |
@@ -177,21 +176,13 @@ Todas estas operaciones requieren la cookie de administrador y están protegidas
 | Boletín de Notas | $6.000 |
 | Diploma | $50.000 |
 
-El pago se realiza en línea con **Wompi** o **PSE**. Los enlaces de la pasarela se configuran en el archivo `.env`:
+El pago se realiza por **transferencia bancaria** a la cuenta institucional:
 
-```ini
-# Enlaces Wompi por documento (obligatorios para redirigir al pago)
-WOMPI_LINK_CERTIFICADO=https://checkout.wompi.co/l/xxxxxxxx
-WOMPI_LINK_BOLETIN=https://checkout.wompi.co/l/xxxxxxxx
-WOMPI_LINK_DIPLOMA=https://checkout.wompi.co/l/xxxxxxxx
-
-# Enlaces PSE por documento (opcionales; si no se definen, se usa el enlace Wompi)
-WOMPI_PSE_LINK_CERTIFICADO=
-WOMPI_PSE_LINK_BOLETIN=
-WOMPI_PSE_LINK_DIPLOMA=
+```text
+Banco Agrario · Cuenta de Ahorros N° 086300028431
 ```
 
-El frontend consulta `GET /api/payment-config` para obtener estos enlaces. Si un enlace aún no está configurado, la solicitud se registra igualmente y se muestra el radicado con un aviso para completar el pago con la institución.
+El solicitante marca que realizó el pago y, si lo tiene, escribe el número de comprobante. La institución verifica el pago y envía el documento al correo indicado.
 
 ### 📧 Envío de la solicitud al correo institucional
 
@@ -206,17 +197,17 @@ SITE_URL=http://localhost:8080
 
 > La **primera vez**, FormSubmit responde: *"This form needs Activation. We've sent you an email containing an 'Activate Form' link"*. Debes abrir ese correo en `09castroalan@gmail.com` (revisa también Spam) y hacer clic en **Activate Form**. Hasta entonces, los formularios se guardan en la base de datos pero el correo no se entrega.
 
-Los cuatro formularios (**Solicitud de documentos**, **Boletín**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit. El correo se envía como tabla e incluye **todos los campos del formulario**: radicado, datos de contacto, documento solicitado, curso, período, medio de pago, mensaje o descripción y fecha de recepción.
+Los cuatro formularios (**Solicitud de documentos**, **Boletín**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit. El correo se envía como tabla e incluye **todos los campos del formulario**: radicado, datos de contacto, documento solicitado, curso, período, comprobante de pago, mensaje o descripción y fecha de recepción.
 
 Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa.
 
 El formulario de solicitud tiene **3 pasos**:
 
-1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000) y tarifas. Se elige el medio de pago en línea: **Wompi** o **PSE**.
+1. **Documento requerido** (Certificado Académico $6.000, Boletín de Notas $6.000 o Diploma $50.000), tarifas y datos de la cuenta bancaria institucional.
 2. **Datos de quien recibe el documento**: nombre completo, tipo de documento (Registro Civil, Tarjeta de Identidad o Cédula de Ciudadanía), número de documento, curso (Preescolar, Primero a Once o Aceleración del Aprendizaje), correo electrónico y teléfono móvil. Si el documento es **Boletín de Notas**, también se exige el **período** (Primer, Segundo, Tercer o Cuarto período).
-3. **Pago en línea**: se elige **Wompi** o **PSE**, se resuelve el **CAPTCHA**, se autoriza el tratamiento de datos y se envía la solicitud. Al registrarse, el sitio redirige al enlace de la pasarela configurado.
+3. **Pago y envío**: se muestra la cuenta bancaria, se puede escribir el número de comprobante, se confirma el pago, se resuelve el **CAPTCHA**, se autoriza el tratamiento de datos y se envía la solicitud.
 
-Al enviar correctamente se muestra el **radicado** y, cuando el enlace está configurado, se abre la pasarela de pago. El correo institucional recibe todos los datos para gestionar el documento.
+Al enviar correctamente se muestra el **radicado**. La solicitud llega al correo institucional con todos los datos y la institución verifica el pago para enviar el documento.
 
 El formulario exige un **CAPTCHA** generado por el servidor (`GET /api/captcha`, imagen SVG, válido 5 minutos y de un solo uso) y valida el número de documento: solo dígitos, entre 6 y 12.
 
