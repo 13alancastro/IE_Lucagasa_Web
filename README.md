@@ -184,9 +184,9 @@ Banco Agrario · Cuenta de Ahorros N° 086300028431
 
 El solicitante marca que realizó el pago y, si lo tiene, escribe el número de comprobante. La institución verifica el pago y envía el documento al correo indicado.
 
-### 📧 Envío de la solicitud al correo institucional
+### 📧 Envío de la solicitud al correo configurado
 
-El servidor envía los datos por **FormSubmit** usando su API AJAX (`POST` a `https://formsubmit.co/ajax/<correo>` con cuerpo JSON). FormSubmit tarda entre 30 y 60 segundos en responder y confirmar la entrega, por eso el servidor espera hasta `FORMSUBMIT_TIMEOUT_MS` (90 segundos por defecto) antes de dar por fallido el envío.
+Todos los formularios envían los datos por **FormSubmit** usando su API AJAX (`POST` a `https://formsubmit.co/ajax/<correo>` con cuerpo JSON). El servidor espera hasta `FORMSUBMIT_TIMEOUT_MS` (90 segundos) la confirmación de FormSubmit antes de dar por fallido el envío.
 
 ```ini
 FORMSUBMIT_EMAIL=09castroalan@gmail.com
@@ -195,11 +195,13 @@ SITE_URL=http://localhost:8080
 
 > `SITE_URL` debe coincidir con la dirección desde la que se usa el sitio (`http://localhost:8080` en local o `https://lucagasa.edu.co` en producción). FormSubmit usa ese dato para validar el origen del envío.
 
-> La **primera vez**, FormSubmit responde: *"This form needs Activation. We've sent you an email containing an 'Activate Form' link"*. Debes abrir ese correo en `09castroalan@gmail.com` (revisa también Spam) y hacer clic en **Activate Form**. Hasta entonces, los formularios se guardan en la base de datos pero el correo no se entrega.
+> Si es la **primera vez**, FormSubmit responde: *"This form needs Activation..."*. Debes abrir ese correo en `09castroalan@gmail.com` y hacer clic en **Activate Form**.
+
+> **Si los correos aparecen en Spam:** ábrelo, pulsa **“No es spam”** y agrega `submissions@formsubmit.co` a los contactos. Gmail aprende y los siguientes mensajes llegan a la bandeja de entrada. También puedes crear un filtro con el remitente `submissions@formsubmit.co` y la acción **“Nunca enviar a Spam”**.
 
 Los cuatro formularios (**Solicitud de documentos**, **Boletín**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit. El correo se envía como tabla e incluye **todos los campos del formulario**: radicado, datos de contacto, documento solicitado, curso, período, comprobante de pago, mensaje o descripción y fecha de recepción.
 
-Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa.
+Si FormSubmit falla y hay SMTP configurado (`SMTP_PASS`), el servidor intenta enviarlo por correo como último recurso. No es obligatorio configurarlo.
 
 El formulario de solicitud tiene **3 pasos**:
 
