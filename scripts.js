@@ -405,7 +405,7 @@ async function submitDocumentRequest(event) {
             return;
         }
 
-        const codigo = result.id ? String(result.id).slice(0, 8).toUpperCase() : 'N/A';
+        const codigo = result.id ? String(result.id) : 'N/A';
         const configuredLink = paymentConfig?.links?.[payload.document]?.[payload.paymentMethod];
         const paymentLink = typeof configuredLink === 'string' && /^https?:\/\//i.test(configuredLink)
             ? configuredLink
@@ -496,7 +496,7 @@ async function submitPQRS(event) {
         status.textContent = '';
         const badge = document.createElement('span');
         badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + String(result.id || '').slice(0, 8).toUpperCase();
+        badge.textContent = 'Radicado: ' + (result.id || 'N/A');
         const success = document.createElement('strong');
         success.className = 'request-success';
         success.textContent = 'Tu solicitud ha sido enviada con éxito';
@@ -547,7 +547,7 @@ async function submitContact(event) {
         status.textContent = '';
         const badge = document.createElement('span');
         badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + String(result.id || '').slice(0, 8).toUpperCase();
+        badge.textContent = 'Radicado: ' + (result.id || 'N/A');
         const success = document.createElement('strong');
         success.className = 'request-success';
         success.textContent = 'Tu mensaje ha sido enviado con éxito';
@@ -596,7 +596,7 @@ async function submitBoletin(event) {
         status.textContent = '';
         const badge = document.createElement('span');
         badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + String(result.id || '').slice(0, 8).toUpperCase();
+        badge.textContent = 'Radicado: ' + (result.id || 'N/A');
         const success = document.createElement('strong');
         success.className = 'request-success';
         success.textContent = 'Tu solicitud de boletín ha sido enviada con éxito';
