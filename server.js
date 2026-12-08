@@ -77,7 +77,9 @@ function readConfig(env = process.env) {
         smtpPassword: env.SMTP_PASS || '',
         mailFrom: (env.MAIL_FROM || env.SMTP_USER || '').trim(),
         corsOrigins: (env.CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean),
+        siteUrl: (env.SITE_URL || 'http://localhost:8080').trim().replace(/\/+$/, ''),
         formSubmitEmail: (env.FORMSUBMIT_EMAIL || '').trim(),
+        formSubmitTimeoutMs: Number(env.FORMSUBMIT_TIMEOUT_MS || 90000),
         paymentLinks: {
             'Certificado Académico': {
                 wompi: (env.WOMPI_LINK_CERTIFICADO || '').trim(),
@@ -311,64 +313,68 @@ async function sendEmailNotification(config, request, createTransport = nodemail
 
 function buildFormSubmitPayload(request) {
     return {
-        _subject: `Solicitud de documento ${request.id}`,
+        _subject: `Solicitud de documento: ${request.document} - Radicado ${request.id}`,
         _template: 'table',
-        Radicado: request.id,
+        'Radicado': request.id,
         'Documento solicitado': request.document,
         'Medio de pago': request.paymentMethod === 'pse' ? 'PSE' : 'Wompi',
-        'Estado del pago': 'Pendiente',
-        'Nombre de quien recibe el documento': request.studentName || request.name,
+        'Estado del pago': 'Pendiente de confirmación',
+        'Nombre completo de quien recibe el documento': request.studentName || request.name,
         'Tipo de documento de quien recibe': request.studentDocumentType || request.documentType,
         'Número de documento de quien recibe': request.studentDocumentNumber || request.documentNumber || 'No indicado',
-        Curso: request.studentGrade || 'No aplica',
+        'Curso': request.studentGrade || 'No aplica',
         'Correo para enviar el documento': request.email,
         'Teléfono móvil': request.studentPhone || 'No indicado',
-        'Año escolar': request.schoolYear || 'No aplica',
         'Período del boletín': request.bulletinPeriod || 'No aplica',
-        'Fecha de recepción': request.createdAt
+        'Autorización de datos personales': 'Aceptada',
+        'Fecha de recepción': request.createdAt,
+        'Formulario': 'Solicitud de documentos en línea'
     };
 }
 
 function buildBoletinFormSubmitPayload(request) {
     return {
-        _subject: `Solicitud de boletín ${request.id}`,
+        _subject: `Solicitud de boletín - Radicado ${request.id}`,
         _template: 'table',
-        Radicado: request.id,
+        'Radicado': request.id,
         'Nombre del estudiante': request.studentName,
-        'Documento del estudiante': `${request.studentDocumentType} ${request.studentDocumentNumber}`,
-        Grado: request.grade,
-        'Año escolar': request.schoolYear,
-        Período: request.period,
+        'Tipo de documento del estudiante': request.studentDocumentType,
+        'Número de documento del estudiante': request.studentDocumentNumber,
+        'Grado': request.grade,
+        'Período': request.period,
         'Correo para envío': request.email,
-        'Fecha de recepción': request.createdAt
+        'Fecha de recepción': request.createdAt,
+        'Formulario': 'Solicitud de boletín en línea'
     };
 }
 
 function buildPqrsFormSubmitPayload(request) {
     return {
-        _subject: `PQRS ${request.requestType} - ${request.id}`,
+        _subject: `PQRS ${request.requestType} - Radicado ${request.id}`,
         _template: 'table',
-        Radicado: request.id,
+        'Radicado': request.id,
         'Tipo de solicitud': request.requestType,
-        'Nombre': request.name,
-        'Correo': request.email,
+        'Nombre completo': request.name,
+        'Correo electrónico': request.email,
         'Teléfono': request.phone,
         'Relación con la institución': request.relationship,
-        'Descripción': request.description,
-        'Fecha de recepción': request.createdAt
+        'Descripción detallada': request.description,
+        'Fecha de recepción': request.createdAt,
+        'Formulario': 'PQRS en línea'
     };
 }
 
 function buildContactFormSubmitPayload(request) {
     return {
-        _subject: `Mensaje de contacto: ${request.subject}`,
+        _subject: `Mensaje de contacto: ${request.subject} - Radicado ${request.id}`,
         _template: 'table',
-        Radicado: request.id,
-        'Nombre': request.name,
-        'Correo': request.email,
+        'Radicado': request.id,
+        'Nombre completo': request.name,
+        'Correo electrónico': request.email,
         'Asunto': request.subject,
         'Mensaje': request.message,
-        'Fecha de recepción': request.createdAt
+        'Fecha de recepción': request.createdAt,
+        'Formulario': 'Déjanos un mensaje'
     };
 }
 
@@ -379,26 +385,37 @@ async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
     if (Date.now() < formSubmitActivationPendingUntil) {
         throw new Error('FormSubmit pendiente de activación.');
     }
-    // Envío directo mediante POST a la URL pública de FormSubmit.
-    const endpoint = `https://formsubmit.co/${encodeURIComponent(config.formSubmitEmail)}`;
-    const body = new URLSearchParams();
+    // Endpoint AJAX oficial: acepta JSON y confirma la entrega con { success: "true" }.
+    const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(config.formSubmitEmail)}`;
+    const siteUrl = (config.siteUrl || 'http://localhost:8080').replace(/\/+$/, '');
+    const body = {};
     for (const [key, value] of Object.entries(payload || {})) {
         if (value === undefined || value === null) continue;
-        body.append(key, String(value));
+        body[key] = String(value);
     }
+    const timeoutMs = Number.isFinite(config.formSubmitTimeoutMs) && config.formSubmitTimeoutMs > 0
+        ? config.formSubmitTimeoutMs
+        : 90000;
     const response = await fetchImpl(endpoint, {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
+            'Content-Type': 'application/json',
             Accept: 'application/json',
-            Origin: 'http://localhost:8080',
-            Referer: 'http://localhost:8080/'
+            Origin: siteUrl,
+            Referer: `${siteUrl}/`
         },
-        body: body.toString(),
-        signal: AbortSignal.timeout(20000)
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs)
     });
-    if (!response.ok) throw new Error(`FormSubmit respondió HTTP ${response.status}`);
-    const result = await response.json().catch(() => ({}));
+    let result = {};
+    try {
+        result = await response.json();
+    } catch (error) {
+        result = {};
+    }
+    if (!response.ok) {
+        throw new Error(result.message || `FormSubmit respondió HTTP ${response.status}`);
+    }
     if (result.success === false || result.success === 'false') {
         const message = result.message || 'FormSubmit rechazó el envío.';
         if (/activation/i.test(message)) {
@@ -406,6 +423,10 @@ async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
         }
         throw new Error(message);
     }
+    if (result.success !== true && result.success !== 'true') {
+        throw new Error(result.message || 'FormSubmit no confirmó la entrega del correo.');
+    }
+    formSubmitActivationPendingUntil = 0;
     return true;
 }
 
@@ -1168,7 +1189,7 @@ function createServer(options = {}) {
                 if (!STUDENT_DOCUMENT_TYPES.has(fields.studentDocumentType)) throw httpError(400, 'Tipo de documento no válido.');
                 if (!isValidDocumentNumber(fields.studentDocumentNumber)) throw httpError(400, 'Documento no válido.');
                 if (!STUDENT_GRADES.has(fields.grade)) throw httpError(400, 'Selecciona un grado válido.');
-                if (!/^\d{4}$/.test(fields.schoolYear) || Number(fields.schoolYear) < 2000 || Number(fields.schoolYear) > 2100) throw httpError(400, 'Año escolar no válido.');
+                if (fields.schoolYear && (!/^\d{4}$/.test(fields.schoolYear) || Number(fields.schoolYear) < 2000 || Number(fields.schoolYear) > 2100)) throw httpError(400, 'Año escolar no válido.');
                 if (!BOLETIN_PERIODS.has(fields.period) && fields.period !== 'Informe final') throw httpError(400, 'Selecciona un período válido.');
                 if (!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(fields.email) || fields.email.length > 254) throw httpError(400, 'Correo no válido.');
                 if (body.paymentConfirmed !== true) throw httpError(400, 'Confirma que realizaste el pago.');
@@ -1188,7 +1209,7 @@ function createServer(options = {}) {
                         emailSent = Boolean(await postFormSubmit(buildBoletinFormSubmitPayload({
                             id, studentName: fields.studentName, studentDocumentType: fields.studentDocumentType,
                             studentDocumentNumber: fields.studentDocumentNumber, grade: fields.grade,
-                            schoolYear: fields.schoolYear, period: fields.period, email: fields.email, createdAt
+                            period: fields.period, email: fields.email, createdAt
                         })));
                     } catch (error) {
                         console.warn('No se pudo enviar la solicitud de boletín: %s', error.message);

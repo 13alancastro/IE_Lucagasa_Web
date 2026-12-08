@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
-const { backupDatabase, createCaptchaStore, createDatabase, createServer, postToFormSubmit, sendEmailNotification } = require('../server');
+const { backupDatabase, buildBoletinFormSubmitPayload, buildContactFormSubmitPayload, buildFormSubmitPayload, buildPqrsFormSubmitPayload, createCaptchaStore, createDatabase, createServer, postToFormSubmit, sendEmailNotification } = require('../server');
 
 const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'solicitudes-'));
 const databasePath = path.join(tempDirectory, 'requests.sqlite');
@@ -1107,7 +1107,7 @@ test('registra PQRS y envía sus datos por FormSubmit', async () => {
         assert.equal((await ok.json()).emailSent, true);
         assert.ok(payload);
         assert.equal(payload['Tipo de solicitud'], 'Sugerencia');
-        assert.equal(payload['Correo'], 'ana@example.com');
+        assert.equal(payload['Correo electrónico'], 'ana@example.com');
 
         const invalid = await fetch(`${pqrsBase}/api/pqrs`, {
             method: 'POST',
@@ -1155,7 +1155,7 @@ test('registra el formulario de contacto y lo envía por FormSubmit', async () =
         assert.equal((await ok.json()).emailSent, true);
         assert.ok(payload);
         assert.equal(payload['Asunto'], 'Consulta sobre matrícula');
-        assert.equal(payload['Correo'], 'ana@example.com');
+        assert.equal(payload['Correo electrónico'], 'ana@example.com');
 
         const invalid = await fetch(`${contactBase}/api/contact`, {
             method: 'POST',
@@ -1280,6 +1280,92 @@ test('rechaza HTML y JavaScript en PQRS y contacto', async () => {
     assert.equal(contact.status, 400);
 });
 
+test('los correos de FormSubmit incluyen todos los campos de cada formulario', () => {
+    const documentPayload = buildFormSubmitPayload({
+        id: 'DOC-1',
+        document: 'Boletín de Notas',
+        paymentMethod: 'pse',
+        studentName: 'Ana Pérez',
+        studentDocumentType: 'Tarjeta de Identidad',
+        studentDocumentNumber: '1234567890',
+        studentGrade: 'Quinto',
+        studentPhone: '3001234567',
+        bulletinPeriod: 'Tercer período',
+        email: 'ana@example.com',
+        createdAt: '2026-01-01T00:00:00.000Z'
+    });
+    for (const field of [
+        'Radicado', 'Documento solicitado', 'Medio de pago', 'Estado del pago',
+        'Nombre completo de quien recibe el documento', 'Tipo de documento de quien recibe',
+        'Número de documento de quien recibe', 'Curso', 'Correo para enviar el documento',
+        'Teléfono móvil', 'Período del boletín', 'Autorización de datos personales',
+        'Fecha de recepción', 'Formulario'
+    ]) {
+        assert.ok(Object.prototype.hasOwnProperty.call(documentPayload, field), `Falta el campo ${field}`);
+    }
+    assert.equal(documentPayload['Documento solicitado'], 'Boletín de Notas');
+    assert.equal(documentPayload['Medio de pago'], 'PSE');
+    assert.ok(!('Año escolar' in documentPayload));
+
+    const pqrsPayload = buildPqrsFormSubmitPayload({
+        id: 'PQRS-1', requestType: 'Queja', name: 'Ana Pérez', email: 'ana@example.com',
+        phone: '3001234567', relationship: 'Estudiante', description: 'Descripción completa',
+        createdAt: '2026-01-01T00:00:00.000Z'
+    });
+    for (const field of ['Radicado', 'Tipo de solicitud', 'Nombre completo', 'Correo electrónico', 'Teléfono', 'Relación con la institución', 'Descripción detallada', 'Fecha de recepción', 'Formulario']) {
+        assert.ok(Object.prototype.hasOwnProperty.call(pqrsPayload, field), `Falta el campo ${field}`);
+    }
+
+    const contactPayload = buildContactFormSubmitPayload({
+        id: 'MSG-1', name: 'Ana Pérez', email: 'ana@example.com', subject: 'Matrícula',
+        message: 'Mensaje completo', createdAt: '2026-01-01T00:00:00.000Z'
+    });
+    for (const field of ['Radicado', 'Nombre completo', 'Correo electrónico', 'Asunto', 'Mensaje', 'Fecha de recepción', 'Formulario']) {
+        assert.ok(Object.prototype.hasOwnProperty.call(contactPayload, field), `Falta el campo ${field}`);
+    }
+
+    const boletinPayload = buildBoletinFormSubmitPayload({
+        id: 'BOL-1', studentName: 'Ana Pérez', studentDocumentType: 'Tarjeta de Identidad',
+        studentDocumentNumber: '1234567890', grade: 'Quinto', period: 'Tercer período',
+        email: 'ana@example.com', createdAt: '2026-01-01T00:00:00.000Z'
+    });
+    assert.equal(boletinPayload['Nombre del estudiante'], 'Ana Pérez');
+    assert.equal(boletinPayload['Período'], 'Tercer período');
+    assert.ok(!('Año escolar' in boletinPayload));
+});
+
+test('envía los formularios al endpoint AJAX de FormSubmit con JSON', async () => {
+    let capturedUrl = null;
+    let capturedOptions = null;
+    let capturedBody = null;
+    const fakeFetch = async (url, options) => {
+        capturedUrl = url;
+        capturedOptions = options;
+        capturedBody = JSON.parse(options.body);
+        return { ok: true, status: 200, json: async () => ({ success: 'true', message: 'The form was submitted successfully.' }) };
+    };
+    const sent = await postToFormSubmit(
+        { formSubmitEmail: 'correo@institucion.gov.co', siteUrl: 'https://lucagasa.edu.co' },
+        { _subject: 'Prueba', Nombre: 'Ana', Correo: 'ana@example.com' },
+        fakeFetch
+    );
+    assert.equal(sent, true);
+    assert.equal(capturedUrl, 'https://formsubmit.co/ajax/correo%40institucion.gov.co');
+    assert.match(capturedOptions.headers['Content-Type'], /application\/json/);
+    assert.equal(capturedOptions.headers.Origin, 'https://lucagasa.edu.co');
+    assert.equal(capturedOptions.headers.Referer, 'https://lucagasa.edu.co/');
+    assert.equal(capturedBody.Nombre, 'Ana');
+    assert.equal(capturedBody.Correo, 'ana@example.com');
+});
+
+test('falla cuando FormSubmit no confirma la entrega', async () => {
+    const fakeFetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
+    await assert.rejects(
+        () => postToFormSubmit({ formSubmitEmail: 'correo@institucion.gov.co' }, { _subject: 'Prueba' }, fakeFetch),
+        /no confirmó/
+    );
+});
+
 test('detecta que FormSubmit requiere activación', async () => {
     const fakeFetch = async () => ({
         ok: true,
@@ -1354,11 +1440,13 @@ test('registra boletines y protege la bandeja de solicitudes', async () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             studentName: 'Juan Pérez', studentDocumentType: 'Tarjeta de Identidad',
-            studentDocumentNumber: '123456789', grade: 'Quinto', schoolYear: '2026',
+            studentDocumentNumber: '123456789', grade: 'Quinto',
             period: 'Segundo período', email: 'ana@example.com', paymentConfirmed: true, website: ''
         })
     });
     assert.equal(boletin.status, 201);
+    const boletinRow = database.prepare('SELECT school_year FROM boletin_requests WHERE id = ?').get((await boletin.json()).id);
+    assert.equal(boletinRow.school_year, '');
 
     const unauthorized = await fetch(`${baseUrl}/api/submissions`);
     assert.equal(unauthorized.status, 401);

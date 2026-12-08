@@ -92,6 +92,8 @@ npm start
 | `BACKUP_INTERVAL_HOURS` | Frecuencia del respaldo automático de la BD (horas) | `24` |
 | `BACKUP_KEEP` | Cantidad de respaldos a conservar | `7` |
 | `FORMSUBMIT_EMAIL` | Correo destino de los formularios vía FormSubmit | — |
+| `SITE_URL` | Dirección pública del sitio (se envía a FormSubmit como origen) | `http://localhost:8080` |
+| `FORMSUBMIT_TIMEOUT_MS` | Tiempo máximo de espera de FormSubmit por envío | `90000` |
 | `COOKIE_SECURE` | Añade `Secure` a la cookie admin (útil con HTTPS) | `true` en producción |
 
 > ⚠️ **Importante:** cambia `ADMIN_PASSWORD` por una contraseña fuerte antes de desplegar. Sin `SMTP_*` configurado, las solicitudes se guardan en la BD pero no se envían correos (el sistema lo advierte al arrancar).
@@ -193,17 +195,20 @@ El frontend consulta `GET /api/payment-config` para obtener estos enlaces. Si un
 
 ### 📧 Envío de la solicitud al correo institucional
 
-El servidor envía los datos por **FormSubmit** (`POST` a `https://formsubmit.co/ajax/...`) cuando configuras:
+El servidor envía los datos por **FormSubmit** usando su API AJAX (`POST` a `https://formsubmit.co/ajax/<correo>` con cuerpo JSON). FormSubmit tarda entre 30 y 60 segundos en responder y confirmar la entrega, por eso el servidor espera hasta `FORMSUBMIT_TIMEOUT_MS` (90 segundos por defecto) antes de dar por fallido el envío.
 
 ```ini
 FORMSUBMIT_EMAIL=09castroalan@gmail.com
+SITE_URL=http://localhost:8080
 ```
+
+> `SITE_URL` debe coincidir con la dirección desde la que se usa el sitio (`http://localhost:8080` en local o `https://lucagasa.edu.co` en producción). FormSubmit usa ese dato para validar el origen del envío.
 
 > La **primera vez**, FormSubmit responde: *"This form needs Activation. We've sent you an email containing an 'Activate Form' link"*. Debes abrir ese correo en `09castroalan@gmail.com` (revisa también Spam) y hacer clic en **Activate Form**. Hasta entonces, los formularios se guardan en la base de datos pero el correo no se entrega.
 
-Los tres formularios (**Solicitud de documentos**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit y guardan cada envío en la base de datos.
+Los cuatro formularios (**Solicitud de documentos**, **Boletín**, **PQRS** y **Déjanos un mensaje**) usan este mismo envío por FormSubmit. El correo se envía como tabla e incluye **todos los campos del formulario**: radicado, datos de contacto, documento solicitado, curso, período, medio de pago, mensaje o descripción y fecha de recepción.
 
-Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa. El correo incluye radicado, datos de quien recibe el documento, medio de pago y fecha.
+Si no usas FormSubmit, el servidor usa SMTP (`SMTP_*`) como alternativa.
 
 El formulario de solicitud tiene **3 pasos**:
 

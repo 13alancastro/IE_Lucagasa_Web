@@ -374,7 +374,7 @@ async function submitDocumentRequest(event) {
         captchaAnswer: formData.get('captchaAnswer')
     };
 
-    status.textContent = 'Enviando la solicitud…';
+    status.textContent = 'Enviando la solicitud y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
     submitButton.disabled = true;
 
@@ -466,7 +466,7 @@ async function submitPQRS(event) {
         status.classList.add('is-error');
         return;
     }
-    status.textContent = 'Enviando la solicitud…';
+    status.textContent = 'Enviando la solicitud y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
     button.disabled = true;
     try {
@@ -517,7 +517,7 @@ async function submitContact(event) {
         message: formData.get('message'),
         website: formData.get('website')
     };
-    status.textContent = 'Enviando el mensaje…';
+    status.textContent = 'Enviando el mensaje y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
     button.disabled = true;
     try {
@@ -560,13 +560,12 @@ async function submitBoletin(event) {
         studentDocumentType: formData.get('studentDocumentType'),
         studentDocumentNumber: formData.get('studentDocumentNumber'),
         grade: formData.get('grade'),
-        schoolYear: formData.get('schoolYear'),
         period: formData.get('period'),
         email: formData.get('email'),
         paymentConfirmed: formData.get('paymentConfirmed') === 'on',
         website: formData.get('website')
     };
-    status.textContent = 'Enviando la solicitud…';
+    status.textContent = 'Enviando la solicitud y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
     button.disabled = true;
     try {
