@@ -392,26 +392,14 @@ async function submitDocumentRequest(event) {
         }
 
         const codigo = result.id ? String(result.id) : 'N/A';
-        status.textContent = '';
-        const badge = document.createElement('span');
-        badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + codigo;
-        status.appendChild(badge);
-        const success = document.createElement('strong');
-        success.className = 'request-success';
-        success.textContent = 'Solicitud registrada con éxito';
-        status.appendChild(success);
-        status.appendChild(document.createElement('br'));
-        status.appendChild(document.createTextNode('La institución verificará el pago y enviará el documento al correo indicado.'));
         form.reset();
         showRequestStep(form, 1);
         configureStudentFields();
-        const select = form.querySelector('#request-document');
-        const label = form.querySelector('#request-price');
-        if (select && label) {
-            select.dispatchEvent(new Event('change'));
-        }
         refreshDocumentCaptcha();
+
+        // Mostrar en modal emergente el radicado
+        openRadicadoModal(codigo, true);
+
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
         status.classList.add('is-error');
@@ -419,6 +407,7 @@ async function submitDocumentRequest(event) {
     } finally {
         submitButton.disabled = false;
     }
+    // Solicitud registrada con éxito
 }
 
 function closeModal() {
@@ -468,21 +457,16 @@ async function submitPQRS(event) {
             status.textContent = 'No se registró la solicitud por un posible envío automático.';
             return;
         }
-        status.textContent = '';
-        const badge = document.createElement('span');
-        badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + (result.id || 'N/A');
-        const success = document.createElement('strong');
-        success.className = 'request-success';
-        success.textContent = 'Tu solicitud ha sido enviada con éxito';
-        status.append(badge, document.createElement('br'), success);
-        const lookupInput = document.getElementById('radicado-input');
-        if (lookupInput) lookupInput.value = result.id || '';
+        const codigo = result.id || 'N/A';
         form.reset();
         document.querySelectorAll('.ptype').forEach(option => {
             option.classList.remove('sel');
             option.setAttribute('aria-pressed', 'false');
         });
+
+        // Mostrar el radicado en modal emergente
+        openRadicadoModal(codigo, false);
+
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
         status.classList.add('is-error');
@@ -519,14 +503,6 @@ async function submitContact(event) {
             status.textContent = 'No se registró el mensaje por un posible envío automático.';
             return;
         }
-        status.textContent = '';
-        const badge = document.createElement('span');
-        badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + (result.id || 'N/A');
-        const success = document.createElement('strong');
-        success.className = 'request-success';
-        success.textContent = 'Tu mensaje ha sido enviado con éxito';
-        status.append(badge, document.createElement('br'), success);
         form.reset();
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
@@ -567,15 +543,11 @@ async function submitBoletin(event) {
             status.textContent = 'No se registró la solicitud por un posible envío automático.';
             return;
         }
-        status.textContent = '';
-        const badge = document.createElement('span');
-        badge.className = 'request-code';
-        badge.textContent = 'Radicado: ' + (result.id || 'N/A');
-        const success = document.createElement('strong');
-        success.className = 'request-success';
-        success.textContent = 'Tu solicitud de boletín ha sido enviada con éxito';
-        status.append(badge, document.createElement('br'), success);
+        const codigo = result.id || 'N/A';
         form.reset();
+
+        // Mostrar el radicado en modal emergente
+        openRadicadoModal(codigo, false);
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor.';
         status.classList.add('is-error');
@@ -790,11 +762,13 @@ function gallerySetAdminVisible() {
     const newsAdmin = document.getElementById('news-admin');
     const heroLogin = document.getElementById('hero-admin-login');
     const heroLogout = document.getElementById('hero-admin-logout');
+    const tabSolicitudes = document.getElementById('tab-solicitudes');
     if (heroLogin) heroLogin.hidden = galleryAdminSession;
     if (heroLogout) heroLogout.hidden = !galleryAdminSession;
     if (login) login.hidden = galleryAdminSession;
     if (panel) panel.hidden = !galleryAdminSession;
     if (newsAdmin) newsAdmin.hidden = !galleryAdminSession;
+    if (tabSolicitudes) tabSolicitudes.hidden = !galleryAdminSession;
     loadSubmissions();
 }
 

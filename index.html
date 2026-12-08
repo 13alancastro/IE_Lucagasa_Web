@@ -928,10 +928,32 @@
   </div>
 </div>
 
+<!-- ═══════════════ MODAL RADICADO ═══════════════ -->
+<div class="modal-overlay" id="radicado-modal" role="presentation" aria-hidden="true">
+  <div class="modal" id="radicado-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="radicado-modal-title">
+    <div class="modal-header">
+      <h3 id="radicado-modal-title">✅ Registro exitoso</h3>
+      <button type="button" class="modal-close" id="radicado-modal-close" aria-label="Cerrar ventana">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="radicado-modal-message" class="radicado-modal-message"></p>
+      <label for="radicado-modal-code" class="radicado-modal-label">Número de radicado</label>
+      <div class="radicado-modal-row">
+        <input id="radicado-modal-code" class="radicado-modal-code" type="text" readonly />
+        <button type="button" class="btn btn-navy" id="radicado-modal-copy">Copiar</button>
+      </div>
+      <p id="radicado-modal-copy-status" class="radicado-modal-copy-status" role="status" aria-live="polite"></p>
+      <p class="radicado-modal-hint">Guarda este número para consultar el estado de tu solicitud.</p>
+      <div class="radicado-modal-actions">
+        <button type="button" class="btn btn-green" id="radicado-modal-ok">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL ACCESO ADMINISTRADOR -->
 <div class="modal-overlay" id="admin-login-modal" role="presentation" aria-hidden="true">
-  <div class="modal" id="admin-login-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
-    <div class="modal-header">
+  <div class="modal" id="admin-login-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">    <div class="modal-header">
       <h3 id="admin-login-title">🔐 Acceso al panel</h3>
       <button type="button" class="modal-close" id="admin-login-close" aria-label="Cerrar ventana">✕</button>
     </div>
