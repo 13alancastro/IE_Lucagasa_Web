@@ -60,10 +60,9 @@ El proyecto usa **SQLite** para los datos y guarda los archivos de la galería e
 git clone https://github.com/13alancastro/IE_Lucagasa_Web.git
 cd IE_Lucagasa_Web
 npm install
-cp .env.example .env
 ```
 
-Edita `.env` con tus valores (ver sección siguiente) y ejecuta:
+Crea un archivo `.env` en la raíz del proyecto con tus valores (ver sección siguiente) y ejecuta:
 
 ```bash
 npm start
