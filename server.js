@@ -395,7 +395,7 @@ async function postToFormSubmit(config, payload, fetchImpl = globalThis.fetch) {
             Referer: 'http://localhost:8080/'
         },
         body: body.toString(),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(20000)
     });
     if (!response.ok) throw new Error(`FormSubmit respondió HTTP ${response.status}`);
     const result = await response.json().catch(() => ({}));
