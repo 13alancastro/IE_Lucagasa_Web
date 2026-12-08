@@ -350,8 +350,8 @@ async function submitDocumentRequest(event) {
     const studentName = formData.get('studentName');
     const studentDocumentType = formData.get('studentDocumentType');
     const studentDocumentNumber = formData.get('studentDocumentNumber');
-    const document = formData.get('document');
-    const isBulletin = document === 'Boletín de Notas';
+    const requestedDocument = formData.get('document');
+    const isBulletin = requestedDocument === 'Boletín de Notas';
     const payload = {
         name: studentName,
         documentType: studentDocumentType,
@@ -362,7 +362,7 @@ async function submitDocumentRequest(event) {
         studentGrade: formData.get('studentGrade'),
         studentPhone: formData.get('studentPhone'),
         bulletinPeriod: isBulletin ? formData.get('bulletinPeriod') : '',
-        document,
+        document: requestedDocument,
         email: formData.get('email'),
         paymentReference: formData.get('paymentReference'),
         paymentConfirmed: formData.get('paymentConfirmed') === 'on',

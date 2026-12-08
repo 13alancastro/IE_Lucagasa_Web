@@ -912,6 +912,12 @@ test('valida los datos de quien recibe el documento y muestra el mensaje de éxi
     assert.match(script, /Datos de quien recibe los documentos|Nombre completo/);
 });
 
+test('no sombrea la variable global document al enviar la solicitud', async () => {
+    const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
+    assert.doesNotMatch(script, /const\s+document\s*=/);
+    assert.match(script, /const requestedDocument = formData\.get\('document'\)/);
+});
+
 test('aplica requisitos especiales al certificado académico y exige confirmar el pago', async () => {
     const accepted = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
