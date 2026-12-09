@@ -111,6 +111,7 @@ function createDatabase(databasePath) {
             created_at TEXT NOT NULL,
             notification_status TEXT NOT NULL DEFAULT 'pending',
             notification_error_code TEXT,
+            status TEXT NOT NULL DEFAULT 'pendiente',
             payment_method TEXT NOT NULL DEFAULT '',
             payment_status TEXT NOT NULL DEFAULT 'pendiente',
             payment_reference TEXT NOT NULL DEFAULT '',
@@ -201,6 +202,9 @@ function createDatabase(databasePath) {
         if (!existingColumns.includes(name)) {
             database.exec(`ALTER TABLE document_requests ADD COLUMN ${name} ${definition}`);
         }
+    }
+    if (!existingColumns.includes('status')) {
+        database.exec("ALTER TABLE document_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'pendiente'");
     }
     const newsColumns = database.prepare('PRAGMA table_info(news)').all().map(row => row.name);
     if (!newsColumns.includes('image_url')) {
@@ -1113,8 +1117,8 @@ function createServer(options = {}) {
                         requested_document, requester_email, student_name, student_document_type,
                         student_document_number, student_grade, student_phone, school_year, bulletin_period,
                         payment_method, payment_status, payment_reference, payment_confirmed,
-                        consent_version, consented_at, created_at, notification_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                        consent_version, consented_at, created_at, notification_status, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'atendido')
                 `).run(
                     id, values.name, values.documentType, values.documentNumber,
                     values.document, values.email, values.studentName, values.studentDocumentType,
@@ -1251,8 +1255,8 @@ function createServer(options = {}) {
                 database.prepare(`
                     INSERT INTO pqrs_requests (
                         id, request_type, requester_name, requester_email, requester_phone,
-                        relationship, description, created_at, notification_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                        relationship, description, created_at, notification_status, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'atendido')
                 `).run(id, fields.requestType, fields.name, fields.email, fields.phone, fields.relationship, fields.description, createdAt);
 
                 let emailSent = false;

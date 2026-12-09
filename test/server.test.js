@@ -100,6 +100,7 @@ test('guarda una solicitud válida y registra el consentimiento aunque SMTP no e
     assert.equal(row.school_year, '2026');
     assert.equal(row.consent_version, '2026-09-29-v1');
     assert.equal(row.notification_status, 'failed');
+    assert.equal(row.status, 'atendido');
 });
 
 test('rechaza la solicitud si falta el consentimiento y no guarda datos', async () => {
@@ -1439,7 +1440,7 @@ test('publica noticias con imagen y consulta del radicado PQRS', async () => {
 
     const lookup = await (await fetch(`${baseUrl}/api/pqrs/${radicado}`)).json();
     assert.equal(lookup.radicado, radicado);
-    assert.equal(lookup.estado, 'pendiente');
+    assert.equal(lookup.estado, 'atendido');
     const notFound = await fetch(`${baseUrl}/api/pqrs/radicado-inexistente`);
     assert.equal(notFound.status, 404);
 });
