@@ -506,6 +506,15 @@ async function submitPQRS(event) {
         status.classList.add('is-error');
         return;
     }
+    const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email || '');
+    const phoneValido = /^\d{10}$/.test(payload.phone || '');
+    if (!emailValido || !phoneValido) {
+        status.textContent = !emailValido
+            ? 'Escribe un correo electrónico válido.'
+            : 'Escribe un número de celular de 10 dígitos.';
+        status.classList.add('is-error');
+        return;
+    }
     status.textContent = 'Enviando la solicitud y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
     button.disabled = true;
@@ -554,6 +563,12 @@ async function submitContact(event) {
     };
     status.textContent = 'Enviando el mensaje y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
+    const contactEmailValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email || '');
+    if (!contactEmailValido) {
+        status.textContent = 'Escribe un correo electrónico válido.';
+        status.classList.add('is-error');
+        return;
+    }
     button.disabled = true;
     try {
         const response = await fetch(API_BASE + '/api/contact', {
@@ -592,6 +607,12 @@ async function submitBoletin(event) {
         paymentConfirmed: formData.get('paymentConfirmed') === 'on',
         website: formData.get('website')
     };
+    const boletinEmailValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email || '');
+    if (!boletinEmailValido) {
+        status.textContent = 'Escribe un correo electrónico válido.';
+        status.classList.add('is-error');
+        return;
+    }
     status.textContent = 'Enviando la solicitud y el correo de notificación. Esto puede tardar hasta un minuto…';
     status.classList.remove('is-error');
     button.disabled = true;
