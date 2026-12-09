@@ -57,28 +57,6 @@ function scrollNav(direction) {
 }
 
 // ======================================================
-// SELECTOR PQRS
-// ======================================================
-
-function selPQRS(el, tipo) {
-    document.querySelectorAll('.ptype').forEach(option => {
-        option.classList.remove('sel');
-        option.setAttribute('aria-pressed', 'false');
-    });
-
-    if (el) {
-        el.classList.add('sel');
-        el.setAttribute('aria-pressed', 'true');
-    }
-
-    const inputTipo = document.getElementById('pqrs-tipo');
-    if (inputTipo) {
-        inputTipo.value = tipo;
-        inputTipo.setCustomValidity('');
-    }
-}
-
-// ======================================================
 // MODAL DE SOLICITUD DE DOCUMENTOS
 // ======================================================
 
@@ -536,10 +514,6 @@ async function submitPQRS(event) {
         }
         const codigo = result.id || 'N/A';
         form.reset();
-        document.querySelectorAll('.ptype').forEach(option => {
-            option.classList.remove('sel');
-            option.setAttribute('aria-pressed', 'false');
-        });
 
         // Mostrar el radicado en modal emergente
         openRadicadoModal(codigo, false);
@@ -2047,9 +2021,7 @@ document.querySelectorAll('[data-open-modal]').forEach(button => {
 document.querySelectorAll('[data-open-tab]').forEach(button => {
     button.addEventListener('click', () => showTab(button.dataset.openTab));
 });
-document.querySelectorAll('.ptype').forEach(button => {
-    button.addEventListener('click', () => selPQRS(button, button.dataset.selPqrs));
-});
+document.getElementById('pqrs-tipo')?.addEventListener('change', event => event.currentTarget.setCustomValidity(''));
 document.getElementById('btn-manual-download')?.addEventListener('click', event => descargarManual(event.currentTarget));
 const modalOverlayElement = document.getElementById('modal-overlay');
 if (modalOverlayElement) modalOverlayElement.addEventListener('click', closeIfBack);
