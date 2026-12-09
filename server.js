@@ -322,6 +322,7 @@ function buildFormSubmitPayload(request) {
         'Período del boletín': request.bulletinPeriod || 'No aplica',
         'Autorización de datos personales': 'Aceptada',
         'Fecha de recepción': request.createdAt,
+        'Estado': 'Atendido',
         'Formulario': 'Solicitud de documentos en línea'
     };
 }
@@ -354,6 +355,7 @@ function buildPqrsFormSubmitPayload(request) {
         'Relación con la institución': request.relationship,
         'Descripción detallada': request.description,
         'Fecha de recepción': request.createdAt,
+        'Estado': 'Atendido',
         'Formulario': 'PQRS en línea'
     };
 }
