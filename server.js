@@ -1734,8 +1734,20 @@ function createServer(options = {}) {
         }
 
         if (serveApi && pathname === '/api/submissions') {
+            if (request.method === 'DELETE') {
+                if (!consumeAdminToken(request)) {
+                    jsonResponse(response, 401, { error: 'Se requiere autenticación de administrador.' });
+                    return;
+                }
+                database.prepare('DELETE FROM document_requests').run();
+                database.prepare('DELETE FROM pqrs_requests').run();
+                database.prepare('DELETE FROM contact_messages').run();
+                database.prepare('DELETE FROM boletin_requests').run();
+                jsonResponse(response, 200, { ok: true });
+                return;
+            }
             if (request.method !== 'GET') {
-                response.setHeader('Allow', 'GET');
+                response.setHeader('Allow', 'GET, DELETE');
                 jsonResponse(response, 405, { error: 'Método no permitido.' });
                 return;
             }

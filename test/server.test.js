@@ -165,11 +165,52 @@ test('incluye filtros y exportación en el panel de solicitudes', async () => {
     assert.match(home, /id="submissions-search"/);
     assert.match(home, /id="submissions-status-filter"/);
     assert.match(home, /id="submissions-export"/);
+    assert.match(home, /id="submissions-reset"/);
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
     assert.match(script, /exportSubmissionsCsv/);
+    assert.match(script, /resetSubmissions/);
     assert.match(script, /submissionMatchesFilters/);
     assert.match(script, /Responder por correo/);
+});
+
+test('reinicia la bandeja de solicitudes para pruebas de ensayo', async () => {
+    const adminServer = createServer({
+        database,
+        captchaStore,
+        config: {},
+        adminPassword: 'test-admin-pass',
+        sendNotification: async () => false,
+        rateLimit: { maxRequests: 100, windowMs: 60000 }
+    });
+    await new Promise((resolve, reject) => {
+        adminServer.once('error', reject);
+        adminServer.listen(0, '127.0.0.1', resolve);
+    });
+    const adminBase = `http://127.0.0.1:${adminServer.address().port}`;
+    try {
+        const login = await fetch(`${adminBase}/api/gallery/auth`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: 'test-admin-pass' })
+        });
+        const token = (await login.json()).token;
+        const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+        const unauthenticated = await fetch(`${adminBase}/api/submissions`, { method: 'DELETE' });
+        assert.equal(unauthenticated.status, 401);
+
+        const reset = await fetch(`${adminBase}/api/submissions`, { method: 'DELETE', headers: auth });
+        assert.equal(reset.status, 200);
+        assert.equal((await reset.json()).ok, true);
+
+        for (const table of ['document_requests', 'pqrs_requests', 'contact_messages', 'boletin_requests']) {
+            const count = database.prepare(`SELECT COUNT(*) AS total FROM ${table}`).get().total;
+            assert.equal(count, 0);
+        }
+    } finally {
+        await new Promise(resolve => adminServer.close(resolve));
+    }
 });
 
 test('prepara el aviso SMTP para responder directamente a quien hizo la solicitud', async () => {

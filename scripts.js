@@ -1771,6 +1771,26 @@ async function loadSubmissions() {
 document.getElementById('submissions-search')?.addEventListener('input', renderSubmissions);
 document.getElementById('submissions-status-filter')?.addEventListener('change', renderSubmissions);
 document.getElementById('submissions-export')?.addEventListener('click', exportSubmissionsCsv);
+document.getElementById('submissions-reset')?.addEventListener('click', resetSubmissions);
+
+async function resetSubmissions() {
+    if (!window.confirm('¿Reiniciar la bandeja de solicitudes? Se eliminarán todas las solicitudes, mensajes y boletines registrados.')) {
+        return;
+    }
+    const response = await fetch(API_BASE + '/api/submissions', {
+        method: 'DELETE',
+        headers: galleryAuthHeaders(),
+        credentials: 'include'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        mostrarToast(result.error || 'No se pudo reiniciar la bandeja de solicitudes.');
+        return;
+    }
+    submissionsData = { requests: [], pqrs: [], messages: [], boletines: [] };
+    renderSubmissions();
+    mostrarToast('Bandeja de solicitudes reiniciada.');
+}
 
 async function loadPublicNews() {
     const container = document.getElementById('news-public');
