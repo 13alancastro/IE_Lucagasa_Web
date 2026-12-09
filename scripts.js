@@ -344,7 +344,7 @@ function openModal(options = {}) {
 function openRadicadoModal(codigo, esFormulario) {
     const overlay = document.getElementById('radicado-modal');
     if (!overlay) return;
-
+    closeModal();
     const titulo = esFormulario ? 'Solicitud registrada' : 'Solicitud enviada';
     const mensaje = esFormulario
         ? 'La institución verificará el pago y enviará el documento al correo indicado.'
