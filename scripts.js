@@ -340,6 +340,70 @@ function openModal(options = {}) {
     body.querySelector('input')?.focus();
 }
 
+// Modal: aviso emergente con el radicado
+function openRadicadoModal(codigo, esFormulario) {
+    const overlay = document.getElementById('radicado-modal');
+    if (!overlay) return;
+
+    const titulo = esFormulario ? 'Solicitud registrada' : 'Solicitud enviada';
+    const mensaje = esFormulario
+        ? 'La institución verificará el pago y enviará el documento al correo indicado.'
+        : 'Tu solicitud ha sido enviada con éxito';
+
+    document.getElementById('radicado-modal-title').textContent = titulo;
+    document.getElementById('radicado-modal-message').textContent = mensaje;
+    document.getElementById('radicado-modal-code').value = codigo;
+    document.getElementById('radicado-modal-copy-status').textContent = '';
+
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+
+    const input = document.getElementById('radicado-modal-code');
+    if (input) {
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+    }
+
+    const btnCopy = document.getElementById('radicado-modal-copy');
+    if (btnCopy) {
+        btnCopy.replaceWith(btnCopy.cloneNode(true));
+        const nuevoBtn = document.getElementById('radicado-modal-copy');
+        nuevoBtn.onclick = () => {
+            navigator.clipboard.writeText(codigo).then(() => {
+                const estatus = document.getElementById('radicado-modal-copy-status');
+                if (estatus) estatus.textContent = 'Copiado al portapapeles';
+            });
+        };
+    }
+
+    const okBtn = document.getElementById('radicado-modal-ok');
+    if (okBtn) {
+        okBtn.onclick = () => {
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+            modalReturnFocus?.focus();
+        };
+    }
+
+    const escHandler = (e) => {
+        if (e.key === 'Escape') {
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+            modalReturnFocus?.focus();
+            document.removeEventListener('keydown', escHandler);
+        }
+    };
+    document.addEventListener('keydown', escHandler);
+}
+
+// Cerrar con clic en el overlay (fuera del modal)
+document.getElementById('radicado-modal')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) {
+        document.getElementById('radicado-modal').classList.remove('open');
+        document.getElementById('radicado-modal').setAttribute('aria-hidden', 'true');
+    }
+});
+
 async function submitDocumentRequest(event) {
     event.preventDefault();
     const form = event.currentTarget;
