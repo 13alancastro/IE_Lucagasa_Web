@@ -1023,7 +1023,7 @@ function galleryReleaseObjectUrls() {
 function galleryCreateMedia(item, albumTitle) {
     const url = URL.createObjectURL(item.blob);
     galleryObjectUrls.add(url);
-    const media = document.createElement('div');
+    const media = document.createElement('figure');
     media.className = 'gallery-media';
     if (item.type.startsWith('image/')) {
         const image = document.createElement('img');
@@ -1046,7 +1046,7 @@ function galleryCreateMedia(item, albumTitle) {
         link.textContent = '📄 ' + item.name;
         media.appendChild(link);
     }
-    const fileInfo = document.createElement('small');
+    const fileInfo = document.createElement('figcaption');
     fileInfo.textContent = galleryFormatSize(item.size);
     media.appendChild(fileInfo);
     return media;
@@ -1246,7 +1246,7 @@ async function galleryRenderServerAlbum(album, admin = false) {
 async function galleryCreateServerMedia(albumId, file, admin = false) {
     const basePath = admin ? '/api/gallery/albums' : '/api/gallery/public-albums';
     const url = `${API_BASE}${basePath}/${encodeURIComponent(albumId)}/files/${encodeURIComponent(file.name)}`;
-    const media = document.createElement('div');
+    const media = document.createElement('figure');
     media.className = 'gallery-media';
     const type = file.type || 'image/jpeg';
     if (type.startsWith('image/')) {
@@ -1270,7 +1270,7 @@ async function galleryCreateServerMedia(albumId, file, admin = false) {
         link.textContent = '📄 ' + file.name;
         media.appendChild(link);
     }
-    const fileInfo = document.createElement('small');
+    const fileInfo = document.createElement('figcaption');
     fileInfo.textContent = galleryFormatSize(file.size || 0);
     media.appendChild(fileInfo);
     if (admin) {

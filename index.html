@@ -26,7 +26,12 @@
     <link rel="alternate icon" type="image/png" href="img/logogalan.png"/>
     <link rel="manifest" href="manifest.webmanifest"/>
 
-    <link rel="stylesheet" href="style.css?v=18"/>
+    <!-- Tipografías: precarga para evitar bloqueo del renderizado -->
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Inter:wght@300;400;500;600;700&display=swap"/>
+
+    <link rel="stylesheet" href="style.css?v=19"/>
 
     <!-- Datos estructurados para Google -->
     <script type="application/ld+json">
@@ -657,7 +662,7 @@
       <h3 class="section-title" id="news-public-title">Noticias recientes</h3>
       <div id="news-public" class="nlist news-public-list" aria-live="polite"></div>
     </section>
-    <section id="news-admin" class="teacher-publish" hidden>
+    <section id="news-admin" class="teacher-publish" aria-label="Administración de noticias" hidden>
       <div class="teacher-publish-heading">
         <span class="publish-icon">📰</span>
         <div>
@@ -720,6 +725,8 @@
   </div>
   <div class="cbody">
     <form class="form-wrap" id="pqrs-form">
+      <fieldset>
+        <legend class="sr-only">Datos de la solicitud PQRS</legend>
       <div class="fr">
         <label for="pqrs-tipo">Tipo de solicitud</label>
         <select id="pqrs-tipo" name="requestType" required>
@@ -740,6 +747,7 @@
         <select id="pqrs-relationship" name="relationship" required><option value="">— Selecciona —</option><option>Estudiante</option><option>Padre/madre de familia</option><option>Docente</option><option>Egresado</option><option>Comunidad en general</option></select>
       </div>
       <div class="fr"><label for="pqrs-description">Descripción detallada</label><textarea id="pqrs-description" name="description" required placeholder="Describe con detalle tu petición, queja, reclamo o sugerencia..."></textarea></div>
+      </fieldset>
       <div class="request-trap" aria-hidden="true">
         <label for="pqrs-website">Deja este campo vacío</label>
         <input id="pqrs-website" name="website" type="text" tabindex="-1" autocomplete="off" />
@@ -855,20 +863,20 @@
   </div>
   <div class="cbody">
     <div class="contact-grid">
-      <div class="cinfo"><div class="ci-icon">📍</div><h4>Dirección</h4><p>CALLE 5 NO 10D-27, Barrio La Manga<br>Orocué, Casanare, Colombia<br>Código postal:853050 </p></div>
-     <div class="cinfo"><div class="ci-icon">📞</div><h4>Teléfonos y Sedes</h4><p>Teléfono principal: <strong>3507696725</strong><br>Teléfono alterno: <strong>320 8424907</strong></p><p>Sedes: Campo Alegre · La Esmeralda · Guariamena · Cravo Sur · La Pradera · La Reforma · Cumaco</p></div>
-      <div class="cinfo"><div class="ci-icon">✉️</div><h4>Correo institucional</h4><a href="mailto:luiscarlosgalan@sedcasanare.gov.co">luiscarlosgalan@sedcasanare.gov.co</a> <h4>Correo Notificaciones Judiciales</h4><a href="mailto:secretaria@lucagasa.edu.co">secretaria@lucagasa.edu.co</a> <h4>Correo Privativo</h4> <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a></div>
-      <div class="cinfo"><div class="ci-icon">🕐</div><h4>Horarios de atención</h4><p>Lunes a viernes:<br>8:00 am — 12:00 m <br> 2:00 pm — 5:00 pm </p></div>
+      <div class="cinfo"><div class="ci-icon">📍</div><h3>Dirección</h3><p>CALLE 5 NO 10D-27, Barrio La Manga<br>Orocué, Casanare, Colombia<br>Código postal:853050 </p></div>
+     <div class="cinfo"><div class="ci-icon">📞</div><h3>Teléfonos y Sedes</h3><p>Teléfono principal: <strong>3507696725</strong><br>Teléfono alterno: <strong>320 8424907</strong></p><p>Sedes: Campo Alegre · La Esmeralda · Guariamena · Cravo Sur · La Pradera · La Reforma · Cumaco</p></div>
+      <div class="cinfo"><div class="ci-icon">✉️</div><h3>Correo institucional</h3><a href="mailto:luiscarlosgalan@sedcasanare.gov.co">luiscarlosgalan@sedcasanare.gov.co</a> <h3>Correo Notificaciones Judiciales</h3><a href="mailto:secretaria@lucagasa.edu.co">secretaria@lucagasa.edu.co</a> <h3>Correo Privativo</h3> <a href="mailto:ieluiscarlosgalan@sedcasanare.gov.co">ieluiscarlosgalan@sedcasanare.gov.co</a></div>
+      <div class="cinfo"><div class="ci-icon">🕐</div><h3>Horarios de atención</h3><p>Lunes a viernes:<br>8:00 am — 12:00 m <br> 2:00 pm — 5:00 pm </p></div>
       <div class="cinfo">
   <div class="ci-icon">🌐</div>
-  <h4>Sitio web y redes</h4>
+  <h3>Sitio web y redes</h3>
   <a href="https://www.facebook.com/lucagasa/?locale=es_LA" target="_blank" rel="noopener noreferrer">
     Facebook Institucional
   </a>
 </div>
-      <div class="cinfo"><div class="ci-icon">🏛️</div><h4>Datos institucionales</h4><p>Código DANE:185230001090</p><p>NIT:844002343-2 </p><p>Resolución de aprobación:<br>No. 0234 de 2003</p><p>Secretaría de Educación de Casanare</p></div>
+      <div class="cinfo"><div class="ci-icon">🏛️</div><h3>Datos institucionales</h3><p>Código DANE:185230001090</p><p>NIT:844002343-2 </p><p>Resolución de aprobación:<br>No. 0234 de 2003</p><p>Secretaría de Educación de Casanare</p></div>
     </div>
-    <div id="map" class="map-container"> <h4>Institución Educativa Luis Carlos Galán Sarmiento</h4>
+    <div id="map" class="map-container"> <h3>Institución Educativa Luis Carlos Galán Sarmiento</h3>
       <iframe title="Mapa de ubicación de la institución" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d7951.790377741152!2d-71.34745212189816!3d4.788019475819566!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8e132d2a5ac72555%3A0x7ea69752a0deee15!2sI.E.%20Luis%20Carlos%20Gal%C3%A1n%20Sarmiento!5e0!3m2!1ses-419!2sco!4v1785375281099!5m2!1ses-419!2sco" width="600" height="450" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </div>
     <section class="resource-links" aria-labelledby="recursos-title">
@@ -905,9 +913,9 @@
 <!-- FOOTER -->
 <footer>
   <div class="footer-inner">
-    <div><h5>IE Luis Carlos Galán Sarmiento</h5><p>Orocué, Casanare, Colombia</p><p>lucagasa.edu.co</p></div>
-    <div><h5>Contacto</h5><p>Principal: 3507696725 · Alterno: 320 8424907</p><p>ieluiscarlosgalan@sedcasanare.gov.co</p><p>luiscarlosgalan@sedcasanare.gov.co</p></div>
-      <div><h5>Secretaría de Educación</h5><p>Gobernación de Casanare</p><a href="https://www.mineducacion.gov.co/portal/">Ministerio de Educación Nacional</a><a href="https://www.icfes.gov.co/">ICFES — Pruebas Saber</a></div>
+    <div><h2>IE Luis Carlos Galán Sarmiento</h2><p>Orocué, Casanare, Colombia</p><p>lucagasa.edu.co</p></div>
+    <div><h2>Contacto</h2><p>Principal: 3507696725 · Alterno: 320 8424907</p><p>ieluiscarlosgalan@sedcasanare.gov.co</p><p>luiscarlosgalan@sedcasanare.gov.co</p></div>
+      <div><h2>Secretaría de Educación</h2><p>Gobernación de Casanare</p><a href="https://www.mineducacion.gov.co/portal/">Ministerio de Educación Nacional</a><a href="https://www.icfes.gov.co/">ICFES — Pruebas Saber</a></div>
   </div>
   <div class="footer-bottom">© <span id="footer-year"></span> IE Luis Carlos Galán Sarmiento — Todos los derechos reservados &nbsp;|&nbsp; DANE: 185230001090</div>
 </footer>
