@@ -630,3 +630,131 @@ body{color:#203322}
 .boletin-panel-body{display:flex;flex-direction:column;gap:1.5rem}
 .boletin-blank-space{min-height:clamp(10rem,30vh,20rem)}
 .boletin-action{display:flex;justify-content:center}
+
+/* ============================================================
+   DISEÑO RESPONSIVE · PC, tablet y celular
+   Estas reglas van al final para ajustar lo anterior sin romperlo.
+   ============================================================ */
+
+/* --- Base: medios y controles nunca desbordan su contenedor --- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,svg,video,iframe{max-width:100%}
+iframe{display:block}
+body{overflow-wrap:break-word}
+.topbar,.footer-inner,.cinfo,.card,.admin-card,.employee-card,.msec{overflow-wrap:anywhere}
+input[type="checkbox"],input[type="radio"]{width:auto;min-width:0;padding:0;box-shadow:none;accent-color:var(--green)}
+.request-consent-row input{width:18px;height:18px}
+
+/* Mapa de contacto: ancho fluido y alto proporcional al dispositivo */
+.map-container iframe{width:100%;height:clamp(240px,52vw,450px);border:0;border-radius:var(--r);background:#e9eddf}
+
+/* Galería: reparte las categorías según el espacio real disponible */
+.gallery-categories{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+
+/* Rejillas seguras en pantallas muy estrechas */
+.news-public-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.gallery-albums{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.employee-directory-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+
+/* El formulario dentro del modal no necesita otra tarjeta con sombra */
+#modal-body .form-wrap{padding:0;border:0;border-radius:0;background:none;box-shadow:none;max-width:none}
+
+/* Alto correcto del modal en móviles (barra del navegador incluida) */
+.modal{max-height:calc(100dvh - 2rem)}
+
+/* Botones de los formularios: pueden ocupar otra línea sin desbordarse */
+.form-step-actions{flex-wrap:wrap}
+.form-step-actions .btn{flex:0 1 auto}
+
+/* --- Tablet (iPad vertical, etc.): encabezado y textos intermedios --- */
+@media (min-width:641px) and (max-width:1024px){
+  header{min-height:150px}
+  .hdr-title{padding:0 9.5rem}
+  .hdr-title h1{font-size:clamp(1.3rem,3vw,2rem)}
+  .logo-img{width:92px;height:92px}
+  .btn-solicitud{right:.9rem;top:.9rem;padding:.5rem .8rem;font-size:.7rem}
+  .hero-band{padding:2rem 1.4rem 1.75rem}
+}
+
+/* --- Celular --- */
+@media (max-width:640px){
+  .topbar{padding:.45rem .9rem;font-size:.68rem;gap:.25rem}
+  header{padding:1rem .9rem}
+  .btn-solicitud{padding:.7rem 1rem;font-size:.8rem}
+  .hero-band{padding:2rem 1.1rem 1.75rem}
+  .hero-band p{font-size:.88rem}
+  .hero-home{padding:2rem 1rem 1.75rem}
+  .hero-actions .btn{flex:1 1 100%}
+  .cbody{padding:1.25rem .9rem}
+  .card,.admin-card,.employee-card,.msec{padding:1.1rem}
+  .form-wrap{padding:1.2rem}
+  form.form-wrap{max-width:100%}
+
+  /* Modal cómodo en pantallas pequeñas */
+  .modal-overlay{padding:.75rem}
+  .modal{border-radius:12px;max-height:calc(100dvh - 1.5rem)}
+  .modal-header{padding:1rem 1.1rem;border-radius:12px 12px 0 0}
+  .modal-body{padding:1.1rem}
+  .modal-close{font-size:1.6rem;padding:.35rem .55rem;margin:-.25rem -.25rem -.25rem 0;min-width:44px;min-height:44px}
+
+  /* iOS no hace zoom al enfocar si la letra mide al menos 16px */
+  input,select,textarea{font-size:16px}
+  .captcha-block input[type="text"]{max-width:none}
+  .captcha-image{width:100%;max-width:180px;height:auto}
+  .captcha-block .btn{width:100%;margin:.6rem 0 0}
+
+  .form-step-actions{justify-content:stretch}
+  .form-step-actions .btn{flex:1 1 100%}
+
+  .payment-note,.payment-reminder{padding:.7rem .8rem}
+  .payment-tariffs{font-size:.82rem}
+
+  /* Radicado: campo y botón uno debajo del otro */
+  .radicado-row input,.radicado-modal-row input{min-width:0;flex:1 1 100%}
+  .radicado-row .btn,.radicado-modal-row .btn{flex:1 1 100%}
+
+  /* Bandeja de solicitudes */
+  .submissions-toolbar{flex-direction:column;align-items:stretch}
+  .submissions-toolbar-field{min-width:0;flex:0 0 auto}
+  .submissions-toolbar .btn{width:100%}
+  .submission-card-head{flex-direction:column;align-items:flex-start}
+  .submission-card-head h5{flex:0 0 auto}
+  .submission-actions .btn,.submission-status-control{width:100%}
+  .submission-status-control select{flex:1;min-width:0}
+
+  /* Galería y noticias */
+  .gallery-results-heading{flex-wrap:wrap}
+  .gallery-album-footer{flex-wrap:wrap}
+  .news-actions{flex-wrap:wrap}
+  .teacher-publish{padding:1rem}
+
+  /* Manual de convivencia */
+  .manual-header{padding:1rem}
+  .btn-descarga-manual{width:100%;justify-content:center;white-space:normal;text-align:center}
+
+  /* Pie de página en una sola columna */
+  .footer-inner{flex-direction:column;gap:1.1rem;text-align:center}
+  footer{padding:1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom))}
+}
+
+/* --- Celulares pequeños (iPhone SE, Galaxy A) --- */
+@media (max-width:380px){
+  .topbar{font-size:.64rem}
+  .hdr-title h1{font-size:1.15rem}
+  .btn-solicitud{font-size:.75rem}
+  .btn{padding:.65rem 1rem;font-size:.82rem}
+  .hero-band h2{font-size:1.2rem}
+  .gallery-media-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+  .gallery-media img,.gallery-media video{height:120px}
+}
+
+/* --- Móvil en horizontal (poca altura) --- */
+@media (max-height:520px) and (orientation:landscape){
+  .modal-overlay{padding:.5rem}
+  .modal{max-height:calc(100dvh - 1rem)}
+}
+
+/* --- Pantallas muy grandes: contenido legible y centrado --- */
+@media (min-width:1600px){
+  .cbody{width:100%;max-width:1500px;margin-left:auto;margin-right:auto}
+}

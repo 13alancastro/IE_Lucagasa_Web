@@ -168,10 +168,6 @@ function openModal(options = {}) {
           <label for="request-student-doc-number">Número de documento</label>
           <input id="request-student-doc-number" name="studentDocumentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" autocomplete="off" placeholder="Solo números" required />
           <span class="field-error" aria-live="polite"></span>
-          <div class="fr">
-            <input type="checkbox" id="request-student-doc-hidden" />
-            <label for="request-student-doc-hidden">Ocultar número de documento</label>
-          </div>
         </div>
       </div>
       <div class="fr">
