@@ -134,6 +134,7 @@ function openModal(options = {}) {
         <select id="request-document" name="document" required>
           <option value="">Cargando documentos…</option>
         </select>
+        <input type="hidden" id="request-price-value" name="price" value="" />
         <span class="field-error" aria-live="polite"></span>
       </div>
       <div class="payment-note">
@@ -292,13 +293,15 @@ function openModal(options = {}) {
 
     const documentSelect = form?.querySelector('#request-document');
     const priceLabel = form?.querySelector('#request-price');
+    const priceInput = form?.querySelector('#request-price-value');
     const tariffs = form?.querySelector('#request-tariffs');
     const requestedDocument = typeof options.document === 'string' ? options.document : '';
     let priceMap = {};
 
     const updatePrice = () => {
+        const price = documentSelect ? priceMap[documentSelect.value] : undefined;
+        if (priceInput) priceInput.value = Number.isFinite(price) ? String(price) : '';
         if (!documentSelect || !priceLabel) return;
-        const price = priceMap[documentSelect.value];
         priceLabel.textContent = Number.isFinite(price)
             ? `Valor del documento seleccionado: ${formatPrice(price)}`
             : 'Selecciona un documento para ver su valor.';
@@ -450,6 +453,7 @@ async function submitDocumentRequest(event) {
         studentPhone: formData.get('studentPhone'),
         bulletinPeriod: isBulletin ? formData.get('bulletinPeriod') : '',
         document: requestedDocument,
+        price: formData.get('price'),
         email: formData.get('email'),
         paymentReference: formData.get('paymentReference'),
         paymentConfirmed: formData.get('paymentConfirmed') === 'on',
@@ -488,6 +492,9 @@ async function submitDocumentRequest(event) {
         openRadicadoModal(codigo, true);
 
     } catch (error) {
+        if (/tarifa|precio/i.test(error.message || '')) {
+            loadDocumentCatalog(true).catch(() => {});
+        }
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
         status.classList.add('is-error');
         refreshDocumentCaptcha();
@@ -764,7 +771,11 @@ const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
 let documentCatalogCache = null;
 let documentCatalogPromise = null;
 
-function loadDocumentCatalog() {
+function loadDocumentCatalog(force = false) {
+    if (force) {
+        documentCatalogCache = null;
+        documentCatalogPromise = null;
+    }
     if (documentCatalogCache) return Promise.resolve(documentCatalogCache);
     if (documentCatalogPromise) return documentCatalogPromise;
     documentCatalogPromise = fetch(API_BASE + '/api/document-prices', { headers: { Accept: 'application/json' } })

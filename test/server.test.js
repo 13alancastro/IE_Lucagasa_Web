@@ -11,9 +11,21 @@ const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'solicitudes-'));
 const databasePath = path.join(tempDirectory, 'requests.sqlite');
 const database = createDatabase(databasePath);
 const captchaStore = createCaptchaStore();
+const TEST_DOCUMENT_PRICES = {
+    'Certificado Académico': 6000,
+    'Certificado de Estudios': 6000,
+    'Boletín de Notas': 6000,
+    'Diploma': 50000
+};
 const withCaptcha = body => {
     const challenge = captchaStore.issue();
-    return { ...body, captchaToken: challenge.token, captchaAnswer: challenge.answer };
+    const price = Object.prototype.hasOwnProperty.call(body, 'price') ? body.price : TEST_DOCUMENT_PRICES[body.document];
+    return {
+        ...body,
+        ...(price !== undefined ? { price } : {}),
+        captchaToken: challenge.token,
+        captchaAnswer: challenge.answer
+    };
 };
 const server = createServer({
     database,
@@ -1540,7 +1552,7 @@ test('crea respaldos de la base de datos con VACUUM INTO', () => {
     assert.ok(count > 0);
 });
 
-test('expone las tarifas desde el backend y guarda el precio real ignorando al cliente', async () => {
+test('expone las tarifas desde el backend y exige que el precio enviado coincida', async () => {
     const pricesResponse = await fetch(`${baseUrl}/api/document-prices`);
     assert.equal(pricesResponse.status, 200);
     const catalog = await pricesResponse.json();
@@ -1550,7 +1562,8 @@ test('expone las tarifas desde el backend y guarda el precio real ignorando al c
     assert.equal(prices['Boletín de Notas'], 6000);
     assert.equal(prices['Diploma'], 50000);
 
-    const created = await fetch(`${baseUrl}/api/document-requests`, {
+    const before = database.prepare('SELECT COUNT(*) AS count FROM document_requests').get().count;
+    const tampered = await fetch(`${baseUrl}/api/document-requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(withCaptcha({
@@ -1562,8 +1575,21 @@ test('expone las tarifas desde el backend y guarda el precio real ignorando al c
             total: 1
         }))
     });
-    const result = await created.json();
-    assert.equal(created.status, 201);
+    assert.equal(tampered.status, 400);
+    assert.match((await tampered.json()).error, /tarifa/i);
+    assert.equal(database.prepare('SELECT COUNT(*) AS count FROM document_requests').get().count, before);
+
+    const accepted = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Diploma',
+            studentGrade: 'Once'
+        }))
+    });
+    const result = await accepted.json();
+    assert.equal(accepted.status, 201);
     assert.equal(result.price, 50000);
     const row = database.prepare('SELECT document_price FROM document_requests WHERE id = ?').get(result.id);
     assert.equal(row.document_price, 50000);

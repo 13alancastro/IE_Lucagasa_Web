@@ -628,6 +628,10 @@ function normalizeAndValidate(body) {
     if (!REQUESTED_DOCUMENTS.has(document)) {
         throw httpError(400, 'Selecciona un documento válido.');
     }
+    const officialPrice = DOCUMENT_PRICES[document];
+    if (!Number.isFinite(Number(body.price)) || Number(body.price) !== officialPrice) {
+        throw httpError(400, 'El precio del documento no coincide con la tarifa oficial. Recarga la página e inténtalo de nuevo.');
+    }
     if (email.length > 254 || !/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}$/i.test(email)) {
         throw httpError(400, 'Escribe un correo electrónico válido.');
     }
