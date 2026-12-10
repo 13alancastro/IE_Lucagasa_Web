@@ -132,22 +132,15 @@ function openModal(options = {}) {
       <div class="fr">
         <label for="request-document">Documento requerido</label>
         <select id="request-document" name="document" required>
-          <option value="">Selecciona un documento</option>
-          <option value="Certificado Académico">Certificado Académico</option>
-          <option value="Boletín de Notas">Boletín de Notas</option>
-          <option value="Diploma">Diploma</option>
+          <option value="">Cargando documentos…</option>
         </select>
         <span class="field-error" aria-live="polite"></span>
       </div>
       <div class="payment-note">
         <p class="payment-title">💳 Tarifas y forma de pago</p>
-        <ul class="payment-tariffs">
-          <li>Certificado Académico: <strong>$6.000</strong></li>
-          <li>Boletín de Notas: <strong>$6.000</strong></li>
-          <li>Diploma: <strong>$50.000</strong></li>
-        </ul>
+        <ul class="payment-tariffs" id="request-tariffs"></ul>
         <p class="payment-bank">${BANK_DETAILS}</p>
-        <p id="request-price" class="payment-selected" aria-live="polite">Selecciona un documento para ver su valor.</p>
+        <p id="request-price" class="payment-selected" aria-live="polite">Cargando tarifas…</p>
       </div>
       <div class="form-step-actions"><button class="btn btn-navy" type="button" data-next="2">Continuar →</button></div>
     </section>
@@ -299,21 +292,69 @@ function openModal(options = {}) {
 
     const documentSelect = form?.querySelector('#request-document');
     const priceLabel = form?.querySelector('#request-price');
+    const tariffs = form?.querySelector('#request-tariffs');
+    const requestedDocument = typeof options.document === 'string' ? options.document : '';
+    let priceMap = {};
+
     const updatePrice = () => {
         if (!documentSelect || !priceLabel) return;
-        const price = DOCUMENT_PRICES[documentSelect.value];
-        priceLabel.textContent = price
+        const price = priceMap[documentSelect.value];
+        priceLabel.textContent = Number.isFinite(price)
             ? `Valor del documento seleccionado: ${formatPrice(price)}`
             : 'Selecciona un documento para ver su valor.';
     };
+
+    const fillCatalog = documents => {
+        priceMap = Object.fromEntries(documents.map(doc => [doc.name, doc.price]));
+        if (documentSelect) {
+            documentSelect.replaceChildren();
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'Selecciona un documento';
+            documentSelect.appendChild(placeholder);
+            documents.forEach(doc => {
+                const option = document.createElement('option');
+                option.value = doc.name;
+                option.textContent = doc.name;
+                documentSelect.appendChild(option);
+            });
+            if (requestedDocument && priceMap[requestedDocument] !== undefined) {
+                documentSelect.value = requestedDocument;
+            }
+        }
+        if (tariffs) {
+            tariffs.replaceChildren();
+            documents.forEach(doc => {
+                const item = document.createElement('li');
+                item.textContent = doc.name + ': ';
+                const strong = document.createElement('strong');
+                strong.textContent = formatPrice(doc.price);
+                item.appendChild(strong);
+                tariffs.appendChild(item);
+            });
+        }
+        updatePrice();
+        configureStudentFields();
+    };
+
     documentSelect?.addEventListener('change', () => {
         updatePrice();
         configureStudentFields();
     });
-    const requestedDocument = typeof options.document === 'string' ? options.document : '';
-    if (requestedDocument && documentSelect) documentSelect.value = requestedDocument;
-    updatePrice();
-    configureStudentFields();
+
+    loadDocumentCatalog()
+        .then(fillCatalog)
+        .catch(() => {
+            if (priceLabel) priceLabel.textContent = 'No se pudieron cargar las tarifas. Recarga la página o consúltalas en secretaría.';
+            if (tariffs) tariffs.replaceChildren();
+            if (documentSelect) {
+                documentSelect.replaceChildren();
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'Tarifas no disponibles';
+                documentSelect.appendChild(option);
+            }
+        });
     form?.querySelector('#request-captcha-refresh')?.addEventListener('click', refreshDocumentCaptcha);
     refreshDocumentCaptcha();
 
@@ -719,13 +760,34 @@ const API_BASE = '';
 // Datos de la cuenta institucional para el pago por transferencia.
 const BANK_DETAILS = 'Banco Agrario · Cuenta de Ahorros N° 086300028431';
 
-// Tarifas institucionales de documentos (pesos colombianos).
-const DOCUMENT_PRICES = Object.freeze({
-    'Certificado Académico': 6000,
-    'Certificado de Estudios': 6000,
-    'Boletín de Notas': 6000,
-    'Diploma': 50000
-});
+// Tarifas institucionales: se solicitan al backend, que es la fuente de verdad.
+let documentCatalogCache = null;
+let documentCatalogPromise = null;
+
+function loadDocumentCatalog() {
+    if (documentCatalogCache) return Promise.resolve(documentCatalogCache);
+    if (documentCatalogPromise) return documentCatalogPromise;
+    documentCatalogPromise = fetch(API_BASE + '/api/document-prices', { headers: { Accept: 'application/json' } })
+        .then(response => {
+            if (!response.ok) throw new Error('No se pudieron cargar las tarifas.');
+            return response.json();
+        })
+        .then(result => {
+            const documents = Array.isArray(result.documents)
+                ? result.documents
+                    .filter(doc => doc && typeof doc.name === 'string' && Number.isFinite(doc.price))
+                    .map(doc => ({ name: doc.name, price: doc.price }))
+                : [];
+            if (!documents.length) throw new Error('El catálogo de tarifas está vacío.');
+            documentCatalogCache = documents;
+            return documents;
+        })
+        .catch(error => {
+            documentCatalogPromise = null;
+            throw error;
+        });
+    return documentCatalogPromise;
+}
 
 // Cursos ofrecidos por la institución.
 const STUDENT_GRADES = Object.freeze([

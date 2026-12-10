@@ -101,6 +101,7 @@ test('guarda una solicitud válida y registra el consentimiento aunque SMTP no e
     assert.equal(row.consent_version, '2026-09-29-v1');
     assert.equal(row.notification_status, 'failed');
     assert.equal(row.status, 'atendido');
+    assert.equal(row.document_price, 6000);
 });
 
 test('rechaza la solicitud si falta el consentimiento y no guarda datos', async () => {
@@ -614,12 +615,17 @@ test('acepta diploma como documento solicitado y muestra las tarifas y los datos
     assert.equal(response.status, 201);
 
     const script = await (await fetch(`${baseUrl}/scripts.js`)).text();
-    assert.match(script, /Certificado Académico: <strong>\$6\.000<\/strong>/);
-    assert.match(script, /Boletín de Notas: <strong>\$6\.000<\/strong>/);
-    assert.match(script, /Diploma: <strong>\$50\.000<\/strong>/);
+    assert.match(script, /\/api\/document-prices/);
+    assert.doesNotMatch(script, /Certificado Académico: <strong>\$6\.000/);
+    assert.doesNotMatch(script, /Diploma: <strong>\$50\.000/);
     assert.match(script, /Banco Agrario/);
     assert.match(script, /086300028431/);
     assert.match(script, /DIPLOMA_GRADES/);
+
+    const prices = await (await fetch(`${baseUrl}/api/document-prices`)).json();
+    const priceMap = Object.fromEntries(prices.documents.map(doc => [doc.name, doc.price]));
+    assert.equal(priceMap['Certificado Académico'], 6000);
+    assert.equal(priceMap['Diploma'], 50000);
 });
 
 test('solo permite Preescolar, Quinto y Once cuando se solicita diploma', async () => {
@@ -1330,6 +1336,7 @@ test('los correos de FormSubmit incluyen todos los campos de cada formulario', (
     const documentPayload = buildFormSubmitPayload({
         id: 'DOC-1',
         document: 'Boletín de Notas',
+        price: 6000,
         paymentReference: '123456',
         studentName: 'Ana Pérez',
         studentDocumentType: 'Tarjeta de Identidad',
@@ -1341,7 +1348,7 @@ test('los correos de FormSubmit incluyen todos los campos de cada formulario', (
         createdAt: '2026-01-01T00:00:00.000Z'
     });
     for (const field of [
-        'Radicado', 'Documento solicitado', 'Forma de pago', 'Datos bancarios', 'Comprobante de pago',
+        'Radicado', 'Documento solicitado', 'Valor del documento', 'Forma de pago', 'Datos bancarios', 'Comprobante de pago',
         'Pago confirmado por el solicitante',
         'Nombre completo de quien recibe el documento', 'Tipo de documento de quien recibe',
         'Número de documento de quien recibe', 'Curso', 'Correo para enviar el documento',
@@ -1351,6 +1358,7 @@ test('los correos de FormSubmit incluyen todos los campos de cada formulario', (
         assert.ok(Object.prototype.hasOwnProperty.call(documentPayload, field), `Falta el campo ${field}`);
     }
     assert.equal(documentPayload['Documento solicitado'], 'Boletín de Notas');
+    assert.equal(documentPayload['Valor del documento'], '$6.000');
     assert.equal(documentPayload['Forma de pago'], 'Transferencia bancaria');
     assert.equal(documentPayload['Comprobante de pago'], '123456');
     assert.ok(!('Año escolar' in documentPayload));
@@ -1530,4 +1538,33 @@ test('crea respaldos de la base de datos con VACUUM INTO', () => {
     const count = backup.prepare('SELECT COUNT(*) AS total FROM document_requests').get().total;
     backup.close();
     assert.ok(count > 0);
+});
+
+test('expone las tarifas desde el backend y guarda el precio real ignorando al cliente', async () => {
+    const pricesResponse = await fetch(`${baseUrl}/api/document-prices`);
+    assert.equal(pricesResponse.status, 200);
+    const catalog = await pricesResponse.json();
+    assert.equal(catalog.currency, 'COP');
+    const prices = Object.fromEntries(catalog.documents.map(doc => [doc.name, doc.price]));
+    assert.equal(prices['Certificado Académico'], 6000);
+    assert.equal(prices['Boletín de Notas'], 6000);
+    assert.equal(prices['Diploma'], 50000);
+
+    const created = await fetch(`${baseUrl}/api/document-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(withCaptcha({
+            ...validRequest,
+            document: 'Diploma',
+            studentGrade: 'Once',
+            price: 1,
+            documentPrice: 1,
+            total: 1
+        }))
+    });
+    const result = await created.json();
+    assert.equal(created.status, 201);
+    assert.equal(result.price, 50000);
+    const row = database.prepare('SELECT document_price FROM document_requests WHERE id = ?').get(result.id);
+    assert.equal(row.document_price, 50000);
 });

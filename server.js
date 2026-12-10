@@ -28,6 +28,20 @@ const REQUESTED_DOCUMENTS = new Set([
     'Boletín de Notas',
     'Diploma'
 ]);
+// Tarifas institucionales: única fuente de verdad (no se confía en el navegador).
+const DOCUMENT_PRICES = Object.freeze({
+    'Certificado Académico': 6000,
+    'Certificado de Estudios': 6000,
+    'Boletín de Notas': 6000,
+    'Diploma': 50000
+});
+const DOCUMENT_CATALOG = Object.freeze(
+    Array.from(REQUESTED_DOCUMENTS, name => ({ name, price: DOCUMENT_PRICES[name] }))
+);
+
+function formatPrice(value) {
+    return '$' + new Intl.NumberFormat('es-CO').format(Number(value) || 0);
+}
 const GALLERY_MAX_FILE_BYTES = 25 * 1024 * 1024;
 const GALLERY_MAX_FILES_PER_ALBUM = 10;
 const GALLERY_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -98,6 +112,7 @@ function createDatabase(databasePath) {
             requester_document_type TEXT NOT NULL,
             requester_document_number TEXT NOT NULL,
             requested_document TEXT NOT NULL,
+            document_price INTEGER NOT NULL DEFAULT 0,
             requester_email TEXT NOT NULL,
             student_name TEXT NOT NULL DEFAULT '',
             student_document_type TEXT NOT NULL DEFAULT '',
@@ -196,7 +211,8 @@ function createDatabase(databasePath) {
         payment_method: "TEXT NOT NULL DEFAULT ''",
         payment_status: "TEXT NOT NULL DEFAULT 'pendiente'",
         payment_reference: "TEXT NOT NULL DEFAULT ''",
-        payment_confirmed: "INTEGER NOT NULL DEFAULT 0"
+        payment_confirmed: "INTEGER NOT NULL DEFAULT 0",
+        document_price: "INTEGER NOT NULL DEFAULT 0"
     };
     for (const [name, definition] of Object.entries(studentColumns)) {
         if (!existingColumns.includes(name)) {
@@ -274,6 +290,7 @@ async function sendEmailNotification(config, request, createTransport = nodemail
         '',
         `Código: ${request.id}`,
         `Documento solicitado: ${request.document}`,
+        `Valor del documento: ${formatPrice(request.price)}`,
         `Forma de pago: Transferencia bancaria (${BANK_DETAILS})`,
         `Comprobante de pago: ${request.paymentReference || 'No indicado'}`,
         'Pago confirmado por el solicitante: Sí',
@@ -313,6 +330,7 @@ function buildFormSubmitPayload(request) {
         _template: 'table',
         'Radicado': request.id,
         'Documento solicitado': request.document,
+        'Valor del documento': formatPrice(request.price),
         'Forma de pago': 'Transferencia bancaria',
         'Datos bancarios': BANK_DETAILS,
         'Comprobante de pago': request.paymentReference || 'No indicado',
@@ -1086,6 +1104,20 @@ function createServer(options = {}) {
             return;
         }
 
+        if (serveApi && pathname === '/api/document-prices') {
+            if (request.method !== 'GET') {
+                response.setHeader('Allow', 'GET');
+                jsonResponse(response, 405, { error: 'Método no permitido.' });
+                return;
+            }
+            jsonResponse(response, 200, {
+                currency: 'COP',
+                bankDetails: BANK_DETAILS,
+                documents: DOCUMENT_CATALOG
+            });
+            return;
+        }
+
         if (serveApi && pathname === '/api/document-requests') {
             if (request.method !== 'POST') {
                 response.setHeader('Allow', 'POST');
@@ -1111,23 +1143,24 @@ function createServer(options = {}) {
                 const values = normalizeAndValidate(body);
                 const id = crypto.randomUUID();
                 const consentedAt = new Date().toISOString();
+                const price = DOCUMENT_PRICES[values.document] || 0;
                 database.prepare(`
                     INSERT INTO document_requests (
                         id, requester_name, requester_document_type, requester_document_number,
-                        requested_document, requester_email, student_name, student_document_type,
+                        requested_document, document_price, requester_email, student_name, student_document_type,
                         student_document_number, student_grade, student_phone, school_year, bulletin_period,
                         payment_method, payment_status, payment_reference, payment_confirmed,
                         consent_version, consented_at, created_at, notification_status, status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'atendido')
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'atendido')
                 `).run(
                     id, values.name, values.documentType, values.documentNumber,
-                    values.document, values.email, values.studentName, values.studentDocumentType,
+                    values.document, price, values.email, values.studentName, values.studentDocumentType,
                     values.studentDocumentNumber, values.studentGrade, values.studentPhone, values.schoolYear, values.bulletinPeriod,
                     'transferencia', 'pendiente', values.paymentReference, 1,
                     CONSENT_VERSION, consentedAt, consentedAt
                 );
 
-                const emailRequest = { id, ...values, createdAt: consentedAt };
+                const emailRequest = { id, ...values, price, createdAt: consentedAt };
                 let emailSent = false;
                 let errorCode = null;
                 try {
@@ -1143,7 +1176,7 @@ function createServer(options = {}) {
                     WHERE id = ?
                 `).run(emailSent ? 'sent' : 'failed', errorCode, id);
 
-                jsonResponse(response, 201, { id, emailSent });
+                jsonResponse(response, 201, { id, emailSent, price });
             } catch (error) {
                 jsonResponse(response, error.statusCode || 500, {
                     error: error.statusCode ? error.message : 'No se pudo guardar la solicitud. Intenta de nuevo.'
