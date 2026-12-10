@@ -634,34 +634,13 @@
     <p>Mantente informado sobre todo lo que acontece en nuestra comunidad educativa.</p>
   </div>
   <div class="cbody">
-    <div class="grid g2">
-      <div>
-        <h3 class="section-title">Últimas noticias</h3>
-        <div class="news-search">
-          <label for="news-search-input" class="sr-only">Buscar noticias por título o categoría</label>
-          <input id="news-search-input" type="search" placeholder="🔎 Buscar noticias o eventos…" autocomplete="off" aria-controls="news-static-list news-published"/>
-        </div>
-        <div class="nlist" id="news-static-list">
-          <div class="news-item"><div class="nd"><div class="day">18</div><div class="mon">Jun</div></div><div class="nc"><h4>Mejores resultados en Pruebas Saber 11</h4><p>Nuestros estudiantes de grado 11 obtuvieron los mejores puntajes de los últimos cinco años, con dos estudiantes entre los mejores del departamento.</p><span class="ntag">Académico</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">10</div><div class="mon">Jun</div></div><div class="nc"><h4>Apertura de matrículas 2025</h4><p>Se abre el período de matrícula para el año lectivo 2025. Consulta los requisitos en secretaría o en el menú "Solicitud de documentos".</p><span class="ntag verde">Administrativo</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">02</div><div class="mon">Jun</div></div><div class="nc"><h4>Proyecto ambiental gana reconocimiento</h4><p>"Guardianes del Agua" representará a Aguazul en la feria departamental de medio ambiente de Casanare.</p><span class="ntag ntag-navy">Ambiental</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">25</div><div class="mon">May</div></div><div class="nc"><h4>Equipo de robótica llega a semifinales</h4><p>El equipo "GalanBots" clasificó entre los ocho mejores equipos del torneo regional de robótica escolar.</p><span class="ntag">Tecnología</span></div></div>
-        </div>
-      </div>
-      <div>
-        <h3 class="section-title">Próximos eventos</h3>
-        <div class="nlist">
-          <div class="news-item"><div class="nd"><div class="day">25</div><div class="mon">Jun</div></div><div class="nc"><h4>Festival del Talento Estudiantil</h4><p>Muestra cultural y artística de todos los grados. Entrada libre para toda la comunidad. Lugar: patio central, 8 am.</p><span class="ntag verde">Cultural</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">05</div><div class="mon">Jul</div></div><div class="nc"><h4>Entrega de boletines — Período 2</h4><p>Jornada de entrega de informes académicos del segundo período. Presencia obligatoria de padres y acudientes.</p><span class="ntag">Académico</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">20</div><div class="mon">Jul</div></div><div class="nc"><h4>Izada de bandera — Independencia</h4><p>Acto cívico en honor al 20 de julio. Participación de toda la comunidad educativa. Hora: 7:30 am.</p><span class="ntag ntag-red">Cívico</span></div></div>
-          <div class="news-item"><div class="nd"><div class="day">10</div><div class="mon">Ago</div></div><div class="nc"><h4>Feria de Proyectos 2024</h4><p>Exhibición de proyectos de investigación de los grados 8° a 11°. Jurado externo e invitados especiales de la Alcaldía.</p><span class="ntag">Investigación</span></div></div>
-        </div>
-      </div>
+    <h3 class="section-title">Últimas noticias</h3>
+    <div class="news-search">
+      <label for="news-search-input" class="sr-only">Buscar noticias por título o categoría</label>
+      <input id="news-search-input" type="search" placeholder="🔎 Buscar noticias o eventos…" autocomplete="off" aria-controls="news-public news-published"/>
     </div>
-    <section class="news-public-section" aria-labelledby="news-public-title">
-      <h3 class="section-title" id="news-public-title">Noticias recientes</h3>
-      <div id="news-public" class="nlist news-public-list" aria-live="polite"></div>
-    </section>
+    <div id="news-public" class="nlist news-public-list" aria-live="polite"></div>
+    <p id="news-public-empty" class="request-status" hidden>No hay noticias publicadas todavía. Puedes crear una desde el panel de administrador.</p>
     <section id="news-admin" class="teacher-publish" aria-label="Administración de noticias" hidden>
       <div class="teacher-publish-heading">
         <span class="publish-icon">📰</span>

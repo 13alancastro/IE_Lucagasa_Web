@@ -558,7 +558,6 @@ body{color:#203322}
 .gallery-file-delete{display:block;width:100%;margin-top:.3rem;border:none;background:transparent;color:#b3261e;font-size:.7rem;font-weight:700;cursor:pointer}
 .gallery-file-delete:hover{text-decoration:underline}
 .news-actions{display:flex;gap:.5rem;margin-top:.6rem}
-.news-public-section{margin-top:1.5rem}
 .news-public-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
 .news-public-list .news-item{display:block}
 .news-full-date{display:block;margin:.2rem 0 .5rem;color:var(--gray);font-size:.72rem}

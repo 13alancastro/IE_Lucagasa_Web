@@ -1769,6 +1769,7 @@ async function resetSubmissions() {
 async function loadPublicNews() {
     const container = document.getElementById('news-public');
     if (!container) return;
+    const empty = document.getElementById('news-public-empty');
     try {
         const response = await fetch(API_BASE + '/api/public/news');
         const result = await response.json().catch(() => ({}));
@@ -1776,9 +1777,11 @@ async function loadPublicNews() {
         container.replaceChildren();
         const list = result.news || [];
         for (const item of list) container.appendChild(createNewsElement(item));
+        if (empty) empty.hidden = list.length > 0;
         filterNews();
     } catch (error) {
         container.replaceChildren();
+        if (empty) empty.hidden = false;
     }
 }
 
@@ -1992,7 +1995,7 @@ function filterNews() {
     const input = document.getElementById('news-search-input');
     if (!input) return;
     const term = input.value.trim().toLocaleLowerCase('es');
-    const lists = [document.getElementById('news-static-list'), document.getElementById('news-published')];
+    const lists = [document.getElementById('news-public'), document.getElementById('news-published')];
     for (const list of lists) {
         if (!list) continue;
         list.querySelectorAll('.news-item').forEach(item => {
