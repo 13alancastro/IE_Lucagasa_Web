@@ -226,11 +226,6 @@ function openModal(options = {}) {
         <p class="payment-bank">${BANK_DETAILS}</p>
         <p class="payment-selected">El valor del documento se mostró en el paso 1. Conserva el comprobante para presentarlo en secretaría.</p>
       </div>
-      <div class="fr">
-        <label for="request-payment-reference">Número de comprobante (opcional)</label>
-        <input id="request-payment-reference" name="paymentReference" type="text" maxlength="80" autocomplete="off" placeholder="Ej.: 123456" />
-        <span class="field-error" aria-live="polite"></span>
-      </div>
       <div class="request-consent-row">
         <input id="request-payment-confirmed" name="paymentConfirmed" type="checkbox" required />
         <label for="request-payment-confirmed">Confirmo que realicé el pago en la cuenta bancaria indicada.</label>
@@ -303,15 +298,18 @@ function openModal(options = {}) {
             : 'Selecciona un documento para ver su valor.';
     };
 
+    // Solo se muestran en el frontend los documentos permitidos.
+    const visibleDocumentNames = new Set(['Certificado Académico', 'Boletín de Notas', 'Diploma']);
     const fillCatalog = documents => {
-        priceMap = Object.fromEntries(documents.map(doc => [doc.name, doc.price]));
+        const visibleDocs = documents.filter(doc => visibleDocumentNames.has(doc.name));
+        priceMap = Object.fromEntries(visibleDocs.map(doc => [doc.name, doc.price]));
         if (documentSelect) {
             documentSelect.replaceChildren();
             const placeholder = document.createElement('option');
             placeholder.value = '';
             placeholder.textContent = 'Selecciona un documento';
             documentSelect.appendChild(placeholder);
-            documents.forEach(doc => {
+            visibleDocs.forEach(doc => {
                 const option = document.createElement('option');
                 option.value = doc.name;
                 option.textContent = doc.name;
@@ -323,7 +321,7 @@ function openModal(options = {}) {
         }
         if (tariffs) {
             tariffs.replaceChildren();
-            documents.forEach(doc => {
+            visibleDocs.forEach(doc => {
                 const item = document.createElement('li');
                 item.textContent = doc.name + ': ';
                 const strong = document.createElement('strong');
@@ -367,6 +365,7 @@ function openRadicadoModal(codigo, esFormulario) {
     const overlay = document.getElementById('radicado-modal');
     if (!overlay) return;
     closeModal();
+    const radicado = codigo === undefined || codigo === null || codigo === '' ? 'N/A' : String(codigo);
     const titulo = esFormulario ? 'Solicitud registrada' : 'Solicitud enviada';
     const mensaje = esFormulario
         ? 'La institución verificará el pago y enviará el documento al correo indicado.'
@@ -374,7 +373,7 @@ function openRadicadoModal(codigo, esFormulario) {
 
     document.getElementById('radicado-modal-title').textContent = titulo;
     document.getElementById('radicado-modal-message').textContent = mensaje;
-    document.getElementById('radicado-modal-code').value = codigo;
+    document.getElementById('radicado-modal-code').value = radicado;
     document.getElementById('radicado-modal-copy-status').textContent = '';
 
     overlay.classList.add('open');
@@ -391,27 +390,31 @@ function openRadicadoModal(codigo, esFormulario) {
         btnCopy.replaceWith(btnCopy.cloneNode(true));
         const nuevoBtn = document.getElementById('radicado-modal-copy');
         nuevoBtn.onclick = () => {
-            navigator.clipboard.writeText(codigo).then(() => {
+            navigator.clipboard.writeText(radicado).then(() => {
                 const estatus = document.getElementById('radicado-modal-copy-status');
                 if (estatus) estatus.textContent = 'Copiado al portapapeles';
             });
         };
     }
 
+    const closeRadicado = () => {
+        overlay.classList.remove('open');
+        overlay.setAttribute('aria-hidden', 'true');
+        modalReturnFocus?.focus();
+    };
+
     const okBtn = document.getElementById('radicado-modal-ok');
     if (okBtn) {
-        okBtn.onclick = () => {
-            overlay.classList.remove('open');
-            overlay.setAttribute('aria-hidden', 'true');
-            modalReturnFocus?.focus();
-        };
+        okBtn.onclick = closeRadicado;
+    }
+    const closeBtn = document.getElementById('radicado-modal-close');
+    if (closeBtn) {
+        closeBtn.onclick = closeRadicado;
     }
 
     const escHandler = (e) => {
         if (e.key === 'Escape') {
-            overlay.classList.remove('open');
-            overlay.setAttribute('aria-hidden', 'true');
-            modalReturnFocus?.focus();
+            closeRadicado();
             document.removeEventListener('keydown', escHandler);
         }
     };
@@ -451,7 +454,6 @@ async function submitDocumentRequest(event) {
         document: requestedDocument,
         price: formData.get('price'),
         email: formData.get('email'),
-        paymentReference: formData.get('paymentReference'),
         paymentConfirmed: formData.get('paymentConfirmed') === 'on',
         consent: formData.get('consent') === 'on',
         website: formData.get('website'),
@@ -484,7 +486,7 @@ async function submitDocumentRequest(event) {
         configureStudentFields();
         refreshDocumentCaptcha();
 
-        // Mostrar en modal emergente el radicado
+        // Mostrar el radicado en modal emergente.
         openRadicadoModal(codigo, true);
 
     } catch (error) {
@@ -559,7 +561,7 @@ async function submitPQRS(event) {
         const codigo = result.id || 'N/A';
         form.reset();
 
-        // Mostrar el radicado en modal emergente
+        // Mostrar el radicado en modal emergente.
         openRadicadoModal(codigo, false);
 
     } catch (error) {
@@ -604,7 +606,10 @@ async function submitContact(event) {
             status.textContent = 'No se registró el mensaje por un posible envío automático.';
             return;
         }
+        const codigo = result.id || 'N/A';
         form.reset();
+        // Mostrar el radicado en modal emergente.
+        openRadicadoModal(codigo, false);
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor. Intenta de nuevo.';
         status.classList.add('is-error');
@@ -653,7 +658,7 @@ async function submitBoletin(event) {
         const codigo = result.id || 'N/A';
         form.reset();
 
-        // Mostrar el radicado en modal emergente
+        // Mostrar el radicado en modal emergente.
         openRadicadoModal(codigo, false);
     } catch (error) {
         status.textContent = error.message || 'No se pudo conectar con el servidor.';
@@ -678,8 +683,12 @@ async function consultarRadicado() {
     result.textContent = 'Consultando…';
     result.classList.remove('is-error');
     try {
-        const response = await fetch(`${API_BASE}/api/pqrs/${encodeURIComponent(radicado)}`);
-        const data = await response.json().catch(() => ({}));
+        let response = await fetch(`${API_BASE}/api/pqrs/${encodeURIComponent(radicado)}`);
+        let data = await response.json().catch(() => ({}));
+        if (!response.ok && response.status === 404) {
+            response = await fetch(`${API_BASE}/api/document-requests/${encodeURIComponent(radicado)}`);
+            data = await response.json().catch(() => ({}));
+        }
         if (!response.ok) throw new Error(data.error || 'No se encontró el radicado.');
         result.textContent = `Radicado ${data.radicado} · ${data.tipo} · Estado: ${data.estado} · Recibido: ${new Date(data.fecha).toLocaleDateString('es-CO')}`;
     } catch (error) {
